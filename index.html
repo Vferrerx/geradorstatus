@@ -1,0 +1,2815 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STATUS PANIFRESH - Torre de Controle</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html2canvas para gerar print limpo -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- SheetJS (xlsx) para leitura e importação de planilhas Excel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Estilo fiel à planilha para o Print Limpo */
+    .excel-print-wrapper {
+      background: #ffffff;
+      color: #1e293b;
+      font-family: 'Inter', Arial, sans-serif;
+    }
+
+    .excel-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    .excel-table th {
+      background-color: #2C3E50;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 8px 6px;
+      border: 1px solid #1e2b37;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .excel-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      font-size: 12px;
+      text-align: center;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.6;
+    }
+
+    /* Indicadores visuais de arrastar e soltar (Drag & Drop) na coluna Ordem */
+    tr.dragging-row {
+      opacity: 0.45;
+      background-color: #eff6ff !important;
+    }
+    tr.drag-over-top td {
+      border-top: 2.5px solid #2563eb !important;
+    }
+    tr.drag-over-bottom td {
+      border-bottom: 2.5px solid #2563eb !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior da Torre de Controle -->
+  <header class="bg-[#1e293b] text-white shadow-md sticky top-0 z-30 border-b border-slate-700">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-600 p-2 rounded-lg shadow-inner">
+          <i data-lucide="truck" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="headerTitleInput"
+              type="text"
+              class="bg-transparent border-b border-transparent hover:border-slate-500 focus:border-blue-400 focus:outline-none font-extrabold text-lg sm:text-xl tracking-tight text-white uppercase w-64 sm:w-80"
+              value="STATUS PANIFRESH - 10/12/2026"
+              onchange="saveState()"
+            />
+            <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-md px-2 py-1">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-400"></i>
+              <input
+                id="headerDatePicker"
+                type="date"
+                value="2026-12-10"
+                onchange="onDatePickerChange(this.value)"
+                title="Selecionar data para atualizar o título"
+                class="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer"
+              />
+              <button
+                onclick="setTodayDate()"
+                title="Atualizar título com a data de hoje"
+                class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-0.5 rounded transition font-semibold"
+              >
+                Hoje
+              </button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Torre de Controle Logístico &bull; Operação Diária</p>
+        </div>
+      </div>
+
+      <!-- Navegação de Abas + Ações Rápidas -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-800 p-1 rounded-lg flex items-center border border-slate-700">
+          <button
+            id="tabOperacionalBtn"
+            onclick="switchTab('operacional')"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition bg-blue-600 text-white shadow"
+          >
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            <span>Painel Operacional</span>
+          </button>
+          <button
+            id="tabRotogramasBtn"
+            onclick="switchTab('rotogramas')"
+            class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white"
+          >
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+            <span>Rotogramas</span>
+          </button>
+        </div>
+
+        <button
+          onclick="openWhatsAppModal()"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition cursor-pointer"
+        >
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          <span>Gerar Print & Texto WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- KPIs Dinâmicos (Idênticos à Planilha) -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <!-- KPI 1: TOTAL CARGAS -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">TOTAL CARGAS</span>
+          <span class="p-1.5 bg-slate-100 text-slate-600 rounded-lg"><i data-lucide="layers" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiTotal" class="text-3xl font-extrabold text-slate-800">9</span>
+          <span class="text-xs text-slate-400">veículos</span>
+        </div>
+      </div>
+
+      <!-- KPI 2: LIBERADOS -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">LIBERADOS</span>
+          <span class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiLiberados" class="text-3xl font-extrabold text-emerald-600">1</span>
+          <span class="text-xs text-slate-400">Em Direção CD</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: EM CARREGAMENTO -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">EM CARREGAMENTO</span>
+          <span class="p-1.5 bg-sky-50 text-sky-600 rounded-lg"><i data-lucide="package-open" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiCarregamento" class="text-3xl font-extrabold text-sky-600">4</span>
+          <span class="text-xs text-slate-400">na doca</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: AG CARREGAMENTO -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">AG CARREGAMENTO</span>
+          <span class="p-1.5 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="clock" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiAgCarregamento" class="text-3xl font-extrabold text-amber-600">4</span>
+          <span class="text-xs text-slate-400">aguardando</span>
+        </div>
+      </div>
+
+      <!-- KPI 5: Risco Atraso no Destino (Condicional) -->
+      <div id="kpiRiscoCard" class="col-span-2 sm:col-span-1 rounded-xl border p-4 shadow-sm flex flex-col justify-between transition-colors duration-200 bg-[#DC2626] border-red-700 text-white">
+        <div class="flex items-center justify-between">
+          <span id="kpiRiscoLabel" class="text-xs font-bold uppercase tracking-wider text-red-100">Risco Atraso no Destino</span>
+          <span id="kpiRiscoIconWrap" class="p-1.5 bg-red-700 text-white rounded-lg"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiRisco" class="text-3xl font-extrabold">2</span>
+          <span id="kpiRiscoSub" class="text-xs text-red-100">2 cargas em risco</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 1: PAINEL OPERACIONAL -->
+    <div id="viewOperacional" class="space-y-4">
+      <!-- Aviso Discreto de Rotas Liberadas sem Link -->
+      <div id="missingRotogramaBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+        <div class="flex items-center gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span id="missingRotogramaText">Atenção: há rota(s) liberada(s) sem link de rotograma cadastrado.</span>
+        </div>
+        <button
+          onclick="openFirstMissingRotogramaModal()"
+          class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-3 py-1 rounded-lg transition text-[11px]"
+        >
+          Incluir Link Agora
+        </button>
+      </div>
+
+      <!-- Barra de Ferramentas da Tabela -->
+      <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label
+            class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+            title="Importar planilha Excel (.xlsx, .xls) de coletas ou status"
+          >
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Importar Excel (.xlsx)</span>
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="hidden" />
+          </label>
+
+          <label
+            class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+            title="Importar planilha do sistema de rastreio e preencher rotas já adicionadas usando o Embarque1 como chave"
+          >
+            <i data-lucide="radar" class="w-4 h-4"></i>
+            <span>Importar Rastreio (.xls/.xlsx)</span>
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleTrackingUpload(event)" class="hidden" />
+          </label>
+
+          <button
+            onclick="addNewRow()"
+            class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Adicionar Carga</span>
+          </button>
+
+          <button
+            onclick="clearDailyTimes()"
+            class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border border-slate-300"
+            title="Limpa Chegada Carregamento, Saída Real e OBS para começar um novo turno"
+          >
+            <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+            <span>Limpar Horários do Dia</span>
+          </button>
+
+          <button
+            onclick="openConfirmReset()"
+            class="bg-white hover:bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border border-red-200"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Zerar Planilha</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full font-medium border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Salvo automaticamente
+          </span>
+        </div>
+      </div>
+
+      <!-- Tabela Operacional Editável -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#2C3E50] text-white text-[11px] uppercase tracking-wider">
+                <th class="py-3 px-2 text-center border-r border-slate-600 min-w-[125px] bg-slate-800" title="Coluna EMBARQUE1 — clique no código para copiar (apenas visualização interna, não sai no print)">Embarque1</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 w-14" title="Arraste o ícone = com o mouse para reordenar">Ordem</th>
+                <th class="py-3 px-3 text-center border-r border-slate-600 w-24">Destino</th>
+                <th class="py-3 px-3 text-left border-r border-slate-600 min-w-[155px]">Rota / Veículo</th>
+                <th class="py-3 px-3 text-center border-r border-slate-600 min-w-[115px]">Placa</th>
+                <th class="py-3 px-3 text-center border-r border-slate-600 min-w-[115px]">Transportador</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 min-w-[150px]" title="Horário programado de carregamento (DTH CARREG PROG / DTH CARRG PROG do Excel)">Carregamento Prog</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 min-w-[135px]">Chegada Carregamento</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 w-28">Saída Real</th>
+                <th class="py-3 px-3 text-center border-r border-slate-600 min-w-[195px]">Status</th>
+                <th class="py-3 px-3 text-center border-r border-slate-600 min-w-[155px]">OBS</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 min-w-[140px]" title="Exatamente a DTH ENT PROG do Excel (não alterável)">Limite Chegada</th>
+                <th class="py-3 px-2 text-center border-r border-slate-600 min-w-[115px]">Rotograma</th>
+                <th class="py-3 px-2 text-center w-20">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="operationalTableBody" class="divide-y divide-slate-200 text-xs">
+              <!-- Renderizado via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pré-visualização Rápida do Texto WhatsApp abaixo da tabela -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="message-square" class="w-4 h-4 text-emerald-600"></i>
+                Prévia Automática do Texto WhatsApp
+              </h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none transition" title="Ativar ou desativar a seção de links de rotogramas na mensagem">
+                  <input
+                    id="chkMessageWithLinksMain"
+                    type="checkbox"
+                    checked
+                    onchange="toggleMessageWithLinks(this.checked)"
+                    class="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <span>MENSAGEM COM LINKS?</span>
+                </label>
+                <button
+                  onclick="regenerateWhatsAppText(true)"
+                  class="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100"
+                  title="Sincronizar novamente com a tabela"
+                >
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  Sincronizar
+                </button>
+                <button
+                  onclick="copyWhatsAppText()"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
+                >
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  Copiar Texto
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="quickWhatsAppTextarea"
+              rows="11"
+              class="w-full font-mono text-xs bg-slate-50 border border-slate-300 rounded-lg p-3 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            ></textarea>
+          </div>
+          <p id="whatsappPreviewHint" class="text-[11px] text-slate-400 mt-1.5">
+            * O texto acima exibe apenas os riscos de atraso e os rotogramas das rotas já liberadas, sincronizados automaticamente com a tabela.
+          </p>
+        </div>
+
+        <!-- Card de Ajuda / Legenda Operacional -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-blue-600"></i>
+            Regras de Cálculo & Fluxo
+          </h3>
+          <ul class="text-xs text-slate-600 space-y-2">
+            <li class="flex items-start gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0"></span>
+              <span><strong>Liberados:</strong> Conta automaticamente todas as cargas com status <em>"Em Direção CD"</em> e inclui seus links de rotograma na mensagem.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-500 mt-1 shrink-0"></span>
+              <span><strong>Em Carregamento:</strong> Conta cargas com status <em>"Em Carregamento"</em>.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 mt-1 shrink-0"></span>
+              <span><strong>AG Carregamento:</strong> Soma <em>"Em Direção Carregamento"</em> + <em>"AG Confirmação"</em> + <em>"AG Veiculo - 2 ° Viagem"</em>.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626] mt-1 shrink-0"></span>
+              <span><strong>Risco de Atraso:</strong> Destaca a linha/célula em vermelho vibrante, ativa o alerta no KPI do topo e gera o bloco de <em>Riscos de Atraso</em> no texto do WhatsApp.</span>
+            </li>
+          </ul>
+          <div class="pt-2 border-t border-slate-100">
+            <button
+              onclick="openWhatsAppModal()"
+              class="w-full bg-[#2C3E50] hover:bg-slate-800 text-white text-xs font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 transition"
+            >
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              Visualizar Print Limpo & Copiar Imagem
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA 2: ROTOGRAMAS -->
+    <div id="viewRotogramas" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="map" class="w-5 h-5 text-blue-600"></i>
+              Gerenciamento de Rotogramas (Infolog Riscos)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Links oficiais extraídos da aba <strong>Rotogramas</strong> da planilha. Edite ou abra diretamente o mapa de risco de cada rota.
+            </p>
+          </div>
+        </div>
+
+        <div id="rotogramasGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: GERADOR DE PRINT LIMPO + TEXTO WHATSAPP -->
+  <div id="whatsappModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-[1250px] max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
+      <!-- Modal Header -->
+      <div class="bg-[#1e293b] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="send" class="w-5 h-5 text-emerald-400"></i>
+          <div>
+            <h2 class="font-bold text-base">Envio Operacional WhatsApp (Print + Texto)</h2>
+            <p class="text-[11px] text-slate-300">Copie a imagem limpa da tabela e cole no WhatsApp junto com o resumo abaixo</p>
+          </div>
+        </div>
+        <button onclick="closeWhatsAppModal()" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-300 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-slate-50">
+
+        <!-- Passo 1: Print Limpo -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <span class="bg-blue-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px]">1</span>
+              Imagem Limpa para WhatsApp ("Print")
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                onclick="copyPrintImageToClipboard()"
+                id="btnCopyImage"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition"
+              >
+                <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+                <span>Copiar Imagem (Ctrl+V no WhatsApp)</span>
+              </button>
+              <button
+                onclick="downloadPrintImage()"
+                class="bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition"
+              >
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Baixar PNG</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Container que será capturado pelo html2canvas -->
+          <div class="overflow-x-auto border border-slate-300 rounded-lg shadow-sm bg-white">
+            <div id="printCaptureArea" class="excel-print-wrapper p-4 w-max min-w-full">
+              <!-- Título da Planilha -->
+              <div class="mb-3 flex items-center justify-between border-b-2 border-[#2C3E50] pb-1.5">
+                <h1 id="printTitleText" class="text-sm font-extrabold tracking-wide text-[#1e293b] uppercase">STATUS PANIFRESH</h1>
+                <span id="printTimestamp" class="text-[10px] font-semibold text-slate-500"></span>
+              </div>
+
+              <!-- Bloco de KPIs no estilo exato da planilha -->
+              <div class="grid grid-cols-5 gap-3 mb-3 text-center">
+                <div class="border border-slate-300 rounded overflow-hidden">
+                  <div class="bg-slate-100 text-[10px] font-bold text-slate-600 py-1 border-b border-slate-300">TOTAL CARGAS</div>
+                  <div id="printKpiTotal" class="text-base font-extrabold text-slate-800 py-1.5">9</div>
+                </div>
+                <div class="border border-slate-300 rounded overflow-hidden">
+                  <div class="bg-slate-100 text-[10px] font-bold text-slate-600 py-1 border-b border-slate-300">LIBERADOS</div>
+                  <div id="printKpiLiberados" class="text-base font-extrabold text-slate-800 py-1.5">0</div>
+                </div>
+                <div class="border border-slate-300 rounded overflow-hidden">
+                  <div class="bg-slate-100 text-[10px] font-bold text-slate-600 py-1 border-b border-slate-300">EM CARREGAMENTO</div>
+                  <div id="printKpiCarregamento" class="text-base font-extrabold text-slate-800 py-1.5">4</div>
+                </div>
+                <div class="border border-slate-300 rounded overflow-hidden">
+                  <div class="bg-slate-100 text-[10px] font-bold text-slate-600 py-1 border-b border-slate-300">AG CARREGAMENTO</div>
+                  <div id="printKpiAgCarregamento" class="text-base font-extrabold text-slate-800 py-1.5">5</div>
+                </div>
+                <div id="printKpiRiscoBox" class="border border-red-600 rounded overflow-hidden">
+                  <div id="printKpiRiscoHeader" class="bg-red-600 text-[10px] font-bold text-white py-1 border-b border-red-700">Risco Atraso no Destino</div>
+                  <div id="printKpiRisco" class="text-base font-extrabold bg-red-600 text-white py-1.5">3</div>
+                </div>
+              </div>
+
+              <!-- Tabela Limpa Mesclada por Destino -->
+              <table class="excel-table">
+                <thead>
+                  <tr>
+                    <th style="min-width: 82px;">Data</th>
+                    <th style="min-width: 62px;">Destino</th>
+                    <th style="min-width: 120px;">Rota</th>
+                    <th style="min-width: 90px;">Placa</th>
+                    <th style="min-width: 115px;">Transportador</th>
+                    <th style="min-width: 145px;">Carregamento Prog</th>
+                    <th style="min-width: 145px;">Chegada Carregamento</th>
+                    <th style="min-width: 82px;">Saída Real</th>
+                    <th style="min-width: 170px;">Status</th>
+                    <th style="min-width: 125px;">OBS</th>
+                    <th style="min-width: 155px;">Horário Limite Chegada</th>
+                  </tr>
+                </thead>
+                <tbody id="printTableBody">
+                  <!-- Preenchido dinamicamente -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Passo 2: Texto WhatsApp -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <span class="bg-emerald-600 text-white w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px]">2</span>
+              Texto Formatado para WhatsApp
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none shadow-2xs transition" title="Ativar ou desativar a seção de links de rotogramas na mensagem">
+                <input
+                  id="chkMessageWithLinksModal"
+                  type="checkbox"
+                  checked
+                  onchange="toggleMessageWithLinks(this.checked)"
+                  class="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>MENSAGEM COM LINKS?</span>
+              </label>
+              <button
+                onclick="copyModalWhatsAppText()"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition"
+              >
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span>Copiar Texto</span>
+              </button>
+              <a
+                id="whatsappWebLink"
+                href="https://web.whatsapp.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                onclick="prepareWhatsAppLink(event)"
+                class="bg-[#25D366] hover:bg-[#20bd5a] text-slate-900 px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow transition"
+              >
+                <i data-lucide="external-link" class="w-4 h-4"></i>
+                <span>Abrir WhatsApp Web</span>
+              </a>
+            </div>
+          </div>
+
+          <textarea
+            id="modalWhatsAppTextarea"
+            rows="11"
+            oninput="syncModalTextToMain(this.value)"
+            class="w-full font-mono text-xs bg-white border border-slate-300 rounded-lg p-3.5 text-slate-800 shadow-inner focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          ></textarea>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO CUSTOMIZADO (Sem alert/confirm nativo) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3 text-red-600">
+        <div class="p-2 bg-red-50 rounded-lg">
+          <i data-lucide="alert-circle" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-bold text-base text-slate-900">Zerar Planilha Operacional?</h3>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Isso irá <strong>zerar todos os campos</strong> (placas, transportadores, horários, status, riscos e links de rotogramas) mantendo apenas a estrutura das linhas para você preencher do zero.
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmReset()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-300">
+          Cancelar
+        </button>
+        <button onclick="executeResetToDefault()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">
+          Sim, Zerar Planilha
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RÁPIDO PARA INCLUIR / EDITAR LINK DO ROTOGRAMA DIRETO NO PAINEL PRINCIPAL -->
+  <div id="quickRotogramaModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="if (event.target === this) closeQuickRotogramaModal()">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5 text-blue-700">
+          <div class="p-2 bg-blue-50 rounded-lg">
+            <i data-lucide="map-pin" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Link do Rotograma</h3>
+            <p id="quickRotogramaSubtitle" class="text-[11px] text-slate-500">Rota • Placa</p>
+          </div>
+        </div>
+        <button onclick="closeQuickRotogramaModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <label for="quickRotogramaUrlInput" class="font-bold text-slate-700">Cole ou digite a URL do Rotograma (Infolog Riscos):</label>
+          <button
+            type="button"
+            onclick="pasteClipboardToQuickRotograma()"
+            class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded-md transition"
+            title="Colar link copiado"
+          >
+            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+            <span>Colar</span>
+          </button>
+        </div>
+
+        <input
+          id="quickRotogramaUrlInput"
+          type="url"
+          placeholder="https://www.infologriscos.com.br/ir-rotograma/?l=..."
+          onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveQuickRotogramaModal(); } else if (event.key === 'Escape') { closeQuickRotogramaModal(); }"
+          class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+        />
+
+        <p class="text-[11px] text-slate-400">
+          Dica: cole o link com <strong>Ctrl+V</strong> e pressione <strong>Enter</strong> para salvar na hora.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+        <button
+          id="btnRemoveQuickRotograma"
+          type="button"
+          onclick="removeQuickRotogramaLink()"
+          class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 flex items-center gap-1 transition"
+        >
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Remover Link</span>
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onclick="closeQuickRotogramaModal()"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-300"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onclick="saveQuickRotogramaModal()"
+            class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-sm transition"
+          >
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Salvar Link</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE IMPORTAÇÃO DE EXCEL (Seleção de Data / Aba) -->
+  <div id="excelImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5 text-emerald-700">
+          <div class="p-2 bg-emerald-50 rounded-lg">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Importar Planilha Excel</h3>
+            <p id="excelFileNameLabel" class="text-[11px] text-slate-500">Arquivo carregado</p>
+          </div>
+        </div>
+        <button onclick="closeExcelImportModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">1. Aba da Planilha:</label>
+          <select
+            id="excelSheetSelect"
+            onchange="onExcelSheetChange()"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          ></select>
+        </div>
+
+        <div id="excelDateFilterWrap">
+          <label class="block font-bold text-slate-700 mb-1">2. Selecione a Data da Operação encontrada na planilha:</label>
+          <select
+            id="excelDateSelect"
+            onchange="updateExcelPreviewCount()"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          ></select>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-blue-900 flex items-center justify-between">
+          <span class="font-medium">Cargas prontas para importar:</span>
+          <span id="excelPreviewCount" class="text-sm font-extrabold bg-blue-600 text-white px-2.5 py-0.5 rounded-full">0 cargas</span>
+        </div>
+
+        <label class="flex items-center gap-2 text-slate-600 cursor-pointer pt-1">
+          <input id="excelPreserveLinksCheck" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <span>Manter links de rotogramas já cadastrados quando a rota coincidir</span>
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeExcelImportModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-300">
+          Cancelar
+        </button>
+        <button onclick="confirmExcelImport()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Carregar no Painel</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE IMPORTAÇÃO DO SISTEMA DE RASTREIO (Cruzamento por Embarque1) -->
+  <div id="trackingImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+        <div class="flex items-center gap-2.5 text-indigo-700">
+          <div class="p-2 bg-indigo-50 rounded-lg">
+            <i data-lucide="radar" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900">Importar Dados do Sistema de Rastreio</h3>
+            <p id="trackingFileNameLabel" class="text-[11px] text-slate-500">Cruzamento automático pela chave Embarque1 (DOC_PROPRIO_CLIENTE / N_PLANO)</p>
+          </div>
+        </div>
+        <button onclick="closeTrackingImportModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs overflow-y-auto flex-1 pr-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-[11px] text-slate-500 font-medium">Rotas no Painel com Embarque1</div>
+            <div id="trackingPanelEmbarqueCount" class="text-lg font-extrabold text-slate-800 mt-0.5">0</div>
+          </div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+            <div class="text-[11px] text-indigo-700 font-medium">Rotas Encontradas no Rastreio</div>
+            <div id="trackingMatchedCount" class="text-lg font-extrabold text-indigo-700 mt-0.5">0</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div class="text-[11px] text-amber-800 font-medium">Sem Correspondência</div>
+            <div id="trackingUnmatchedCount" class="text-lg font-extrabold text-amber-700 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="trackingNoEmbarqueWarning" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3">
+          <strong>Atenção:</strong> Nenhuma rota adicionada no painel possui o campo <strong>Embarque1</strong> preenchido. Preencha ou importe a coluna <strong>Embarque1</strong> primeiro para vincular com o rastreio.
+        </div>
+
+        <div id="trackingPreviewTableWrap" class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto max-h-72">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-800 text-white text-[10px] uppercase tracking-wider">
+                  <th class="py-2 px-2.5 text-center">Embarque1</th>
+                  <th class="py-2 px-2.5">Rota</th>
+                  <th class="py-2 px-2.5 text-center">Placa</th>
+                  <th class="py-2 px-2.5 text-center">Transportador</th>
+                  <th class="py-2 px-2.5 text-center">Carregamento Prog</th>
+                  <th class="py-2 px-2.5 text-center">Chegada</th>
+                  <th class="py-2 px-2.5 text-center">Saída Real</th>
+                  <th class="py-2 px-2.5 text-center">Novo Status</th>
+                  <th class="py-2 px-2.5 text-center">OBS</th>
+                </tr>
+              </thead>
+              <tbody id="trackingPreviewTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[11px] text-slate-600 flex items-center gap-2">
+          <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+          <span>O campo <strong>Limite Chegada (DTH ENT PROG)</strong> importado do Excel é preservado e <strong>não é alterado</strong> pelo rastreio.</span>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
+        <button onclick="closeTrackingImportModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-300">
+          Cancelar
+        </button>
+        <button id="btnConfirmTrackingImport" onclick="confirmTrackingImport()" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Atualizar Rotas Vinculadas</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-semibold border border-slate-700">
+      <i id="toastIcon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastMessage">Ação concluída!</span>
+    </div>
+  </div>
+
+  <script>
+    // Opções oficiais extraídas da aba Planilha1 do Excel
+    const STATUS_OPTIONS = [
+      "Em Carregamento",
+      "Em Direção CD",
+      "Em Direção Carregamento",
+      "AG Confirmação",
+      "AG Veiculo - 2 ° Viagem"
+    ];
+
+    const OBS_OPTIONS = [
+      "",
+      "Risco de Atraso"
+    ];
+
+    // Dados iniciais exatos extraídos de Status Panifresh.xlsx (Abas "Status" e "Rotogramas")
+    const DEFAULT_ROWS = [
+      {
+        embarque1: "",
+        id: "row-1",
+        destino: "MG",
+        rota: "MG 1",
+        placa: "UOV8A59",
+        transportador: "LOGMAM",
+        saidaProg: "08:00",
+        chegadaPani: "06:15",
+        saidaReal: "08:25",
+        status: "Em Direção CD",
+        obs: "",
+        limiteChegada: "06:00",
+        rotograma: "https://www.infologriscos.com.br/ir-rotograma/?l=d3346d4b-43a8-4e90-8cac-273e9db39032"
+      },
+      {
+        embarque1: "",
+        id: "row-2",
+        destino: "RJ",
+        rota: "RJ 1",
+        placa: "SYW5G19",
+        transportador: "LOGMAM",
+        saidaProg: "10:00",
+        chegadaPani: "07:03",
+        saidaReal: "",
+        status: "Em Carregamento",
+        obs: "",
+        limiteChegada: "06:00",
+        rotograma: "https://www.infologriscos.com.br/ir-rotograma/?l=fe273700-e22f-4be3-9fb8-ece6a62d86b4"
+      },
+      {
+        embarque1: "",
+        id: "row-3",
+        destino: "RJ",
+        rota: "RJ 2",
+        placa: "SYW7E14",
+        transportador: "LOGMAM",
+        saidaProg: "10:00",
+        chegadaPani: "07:03",
+        saidaReal: "",
+        status: "Em Direção Carregamento",
+        obs: "",
+        limiteChegada: "06:00",
+        rotograma: "https://www.infologriscos.com.br/ir-rotograma/?l=782e6093-56f5-4dee-aca0-937808ce6c16"
+      },
+      {
+        embarque1: "",
+        id: "row-4",
+        destino: "RJ",
+        rota: "RJ 3",
+        placa: "SYW5G20",
+        transportador: "LOGMAM",
+        saidaProg: "15:00",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Veiculo - 2 ° Viagem",
+        obs: "Risco de Atraso",
+        limiteChegada: "12:00",
+        rotograma: "https://www.infologriscos.com.br/ir-rotograma/?l=7bf13f93-3fdf-4b37-b7db-9a8807c41b14"
+      },
+      {
+        embarque1: "",
+        id: "row-5",
+        destino: "RJ",
+        rota: "RJ 4",
+        placa: "Conf. Prog",
+        transportador: "LOGMAM",
+        saidaProg: "18:00",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Confirmação",
+        obs: "Risco de Atraso",
+        limiteChegada: "17:00",
+        rotograma: ""
+      },
+      {
+        embarque1: "",
+        id: "row-6",
+        destino: "SP",
+        rota: "JC 1 - Fresco",
+        placa: "Frio Sul",
+        transportador: "MB - JC",
+        saidaProg: "10:00",
+        chegadaPani: "07:00",
+        saidaReal: "",
+        status: "Em Carregamento",
+        obs: "",
+        limiteChegada: "13:00",
+        rotograma: ""
+      },
+      {
+        embarque1: "",
+        id: "row-7",
+        destino: "SP",
+        rota: "JC 2 - Congelado",
+        placa: "Frio Sul",
+        transportador: "MB - JC",
+        saidaProg: "10:00",
+        chegadaPani: "07:03",
+        saidaReal: "",
+        status: "Em Carregamento",
+        obs: "",
+        limiteChegada: "13:00",
+        rotograma: ""
+      },
+      {
+        embarque1: "",
+        id: "row-8",
+        destino: "SP",
+        rota: "JC 3 - Congelado",
+        placa: "Frio Sul",
+        transportador: "MB - JC",
+        saidaProg: "15:00",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Veiculo - 2 ° Viagem",
+        obs: "",
+        limiteChegada: "17:00",
+        rotograma: ""
+      },
+      {
+        embarque1: "",
+        id: "row-9",
+        destino: "SP",
+        rota: "JC 4 - Congelado",
+        placa: "Frio Sul",
+        transportador: "MB - JC",
+        saidaProg: "15:00",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Veiculo - 2 ° Viagem",
+        obs: "",
+        limiteChegada: "17:00",
+        rotograma: ""
+      }
+    ];
+
+    const STORAGE_KEY = "status_panifresh_state_v2";
+
+    let appState = {
+      title: "STATUS PANIFRESH - 10/12/2026",
+      selectedDate: "2026-12-10",
+      includeLinksInMessage: true,
+      rows: JSON.parse(JSON.stringify(DEFAULT_ROWS)),
+      customWhatsAppText: null
+    };
+
+    // Inicialização
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      renderAll();
+    });
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+            parsed.rows = parsed.rows.map(r =>
+              r.status === "Em Direção PANI" ? { ...r, status: "Em Direção Carregamento" } : r
+            );
+            if (typeof parsed.includeLinksInMessage !== "boolean") {
+              parsed.includeLinksInMessage = true;
+            }
+            appState = parsed;
+          }
+        }
+      } catch (e) {
+        console.error("Erro ao carregar estado salvo:", e);
+      }
+      document.getElementById("headerTitleInput").value = appState.title || "STATUS PANIFRESH - 10/12/2026";
+      if (appState.selectedDate) {
+        document.getElementById("headerDatePicker").value = appState.selectedDate;
+      }
+      syncMessageWithLinksUI();
+    }
+
+    function saveState() {
+      appState.title = document.getElementById("headerTitleInput").value.trim() || "STATUS PANIFRESH - 10/12/2026";
+      appState.selectedDate = document.getElementById("headerDatePicker").value || "2026-12-10";
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error("Erro ao salvar no localStorage:", e);
+      }
+    }
+
+    function formatIsoToBr(isoDate) {
+      if (!isoDate || !isoDate.includes("-")) return getFormattedToday();
+      const [yyyy, mm, dd] = isoDate.split("-");
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function onDatePickerChange(isoValue) {
+      if (!isoValue) return;
+      const brDate = formatIsoToBr(isoValue);
+      document.getElementById("headerTitleInput").value = `STATUS PANIFRESH - ${brDate}`;
+      saveState();
+      regenerateWhatsAppText(false);
+      showToast(`Data atualizada para ${brDate}`);
+    }
+
+    function getFormattedToday() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const yyyy = now.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function getSelectedBrDate() {
+      const pickerVal = document.getElementById("headerDatePicker")?.value;
+      return pickerVal ? formatIsoToBr(pickerVal) : getFormattedToday();
+    }
+
+    function setTodayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const isoToday = `${yyyy}-${mm}-${dd}`;
+      const brToday = `${dd}/${mm}/${yyyy}`;
+
+      document.getElementById("headerDatePicker").value = isoToday;
+      document.getElementById("headerTitleInput").value = `STATUS PANIFRESH - ${brToday}`;
+      saveState();
+      regenerateWhatsAppText(false);
+      showToast(`Título atualizado para ${brToday}`);
+    }
+
+    // Cálculo exato das fórmulas do Excel
+    function calculateKPIs() {
+      const total = appState.rows.length;
+      const liberados = appState.rows.filter(r => r.status === "Em Direção CD").length;
+      const emCarregamento = appState.rows.filter(r => r.status === "Em Carregamento").length;
+      const agCarregamento = appState.rows.filter(r =>
+        r.status === "Em Direção Carregamento" ||
+        r.status === "AG Confirmação" ||
+        r.status === "AG Veiculo - 2 ° Viagem"
+      ).length;
+      const riscoAtraso = appState.rows.filter(r => r.obs === "Risco de Atraso").length;
+
+      return { total, liberados, emCarregamento, agCarregamento, riscoAtraso };
+    }
+
+    function updateKPIUI() {
+      const kpis = calculateKPIs();
+      document.getElementById("kpiTotal").textContent = kpis.total;
+      document.getElementById("kpiLiberados").textContent = kpis.liberados;
+      document.getElementById("kpiCarregamento").textContent = kpis.emCarregamento;
+      document.getElementById("kpiAgCarregamento").textContent = kpis.agCarregamento;
+      document.getElementById("kpiRisco").textContent = kpis.riscoAtraso;
+
+      const riscoCard = document.getElementById("kpiRiscoCard");
+      const riscoLabel = document.getElementById("kpiRiscoLabel");
+      const riscoIconWrap = document.getElementById("kpiRiscoIconWrap");
+      const riscoSub = document.getElementById("kpiRiscoSub");
+
+      if (kpis.riscoAtraso > 0) {
+        riscoCard.className = "col-span-2 sm:col-span-1 rounded-xl border p-4 shadow-sm flex flex-col justify-between transition-colors duration-200 bg-[#DC2626] border-red-700 text-white";
+        riscoLabel.className = "text-xs font-bold uppercase tracking-wider text-red-100";
+        riscoIconWrap.className = "p-1.5 bg-red-700 text-white rounded-lg";
+        riscoSub.className = "text-xs text-red-100";
+        riscoSub.textContent = kpis.riscoAtraso === 1 ? "1 carga em risco" : `${kpis.riscoAtraso} cargas em risco`;
+      } else {
+        riscoCard.className = "col-span-2 sm:col-span-1 rounded-xl border p-4 shadow-sm flex flex-col justify-between transition-colors duration-200 bg-white border-slate-200 text-slate-800";
+        riscoLabel.className = "text-xs font-bold uppercase tracking-wider text-slate-500";
+        riscoIconWrap.className = "p-1.5 bg-emerald-50 text-emerald-600 rounded-lg";
+        riscoSub.className = "text-xs text-emerald-600 font-medium";
+        riscoSub.textContent = "nenhum risco";
+      }
+
+      // Verifica rotas liberadas ("Em Direção CD") sem link de rotograma
+      const missingLinks = appState.rows.filter(
+        r => r.status === "Em Direção CD" && (!r.rotograma || r.rotograma.trim() === "")
+      );
+      const banner = document.getElementById("missingRotogramaBanner");
+      const bannerText = document.getElementById("missingRotogramaText");
+      if (missingLinks.length > 0) {
+        const names = missingLinks.map(r => `${r.rota} (${r.placa})`).join(", ");
+        bannerText.innerHTML = `Atenção: rota(s) liberada(s) sem link de rotograma cadastrado: <strong>${escapeHtml(names)}</strong>.`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function getStatusBadgeClasses(status) {
+      switch (status) {
+        case "Em Direção CD":
+          return "bg-emerald-100 text-emerald-800 border-emerald-300 font-bold";
+        case "Em Carregamento":
+          return "bg-sky-100 text-sky-800 border-sky-300 font-bold";
+        case "Em Direção Carregamento":
+          return "bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold";
+        case "AG Confirmação":
+          return "bg-amber-100 text-amber-800 border-amber-300 font-semibold";
+        case "AG Veiculo - 2 ° Viagem":
+          return "bg-purple-100 text-purple-800 border-purple-300 font-semibold";
+        default:
+          return "bg-slate-100 text-slate-800 border-slate-300";
+      }
+    }
+
+    function getPrintStatusColors(status) {
+      switch (status) {
+        case "Em Direção CD":
+          return { bg: "#dcfce7", text: "#166534", weight: "700" };
+        case "Em Carregamento":
+          return { bg: "#e0f2fe", text: "#0369a1", weight: "700" };
+        case "Em Direção Carregamento":
+          return { bg: "#e0e7ff", text: "#3730a3", weight: "600" };
+        case "AG Confirmação":
+          return { bg: "#fef3c7", text: "#92400e", weight: "600" };
+        case "AG Veiculo - 2 ° Viagem":
+          return { bg: "#f3e8ff", text: "#6b21a8", weight: "600" };
+        default:
+          return { bg: "#ffffff", text: "#1e293b", weight: "500" };
+      }
+    }
+
+    let draggedRowIndex = null;
+    let dropTargetIndex = null;
+    let dropPosition = "bottom";
+
+    function clearRowDragClasses() {
+      document.querySelectorAll("#operationalTableBody tr").forEach(tr => {
+        tr.classList.remove("dragging-row", "drag-over-top", "drag-over-bottom");
+      });
+    }
+
+    function reorderRowsByDrag(fromIndex, toIndex, position) {
+      if (fromIndex === null || toIndex === null || fromIndex === toIndex) return;
+      const updated = [...appState.rows];
+      const [movedItem] = updated.splice(fromIndex, 1);
+      let insertAt = toIndex;
+      if (fromIndex < toIndex) {
+        insertAt = position === "top" ? toIndex - 1 : toIndex;
+      } else {
+        insertAt = position === "top" ? toIndex : toIndex + 1;
+      }
+      insertAt = Math.max(0, Math.min(updated.length, insertAt));
+      updated.splice(insertAt, 0, movedItem);
+      appState.rows = updated;
+      saveState();
+      renderAll();
+    }
+
+    function renderOperationalTable() {
+      const tbody = document.getElementById("operationalTableBody");
+      tbody.innerHTML = "";
+
+      appState.rows.forEach((row, index) => {
+        const isRisco = row.obs === "Risco de Atraso";
+        const isPlacaPendente = row.placa.trim().toLowerCase().includes("conf");
+
+        const tr = document.createElement("tr");
+        tr.dataset.rowIndex = index;
+        tr.className = `transition-colors ${isRisco ? "bg-red-50/40 hover:bg-red-50/70" : "hover:bg-slate-50"}`;
+
+        tr.addEventListener("dragstart", (e) => {
+          draggedRowIndex = index;
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(index));
+          requestAnimationFrame(() => tr.classList.add("dragging-row"));
+        });
+
+        tr.addEventListener("dragover", (e) => {
+          if (draggedRowIndex === null || draggedRowIndex === index) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          const rect = tr.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          const pos = e.clientY < midY ? "top" : "bottom";
+          if (dropTargetIndex !== index || dropPosition !== pos) {
+            document.querySelectorAll("#operationalTableBody tr").forEach(r => {
+              r.classList.remove("drag-over-top", "drag-over-bottom");
+            });
+            dropTargetIndex = index;
+            dropPosition = pos;
+            tr.classList.add(pos === "top" ? "drag-over-top" : "drag-over-bottom");
+          }
+        });
+
+        tr.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const fromIdx = draggedRowIndex;
+          const toIdx = dropTargetIndex !== null ? dropTargetIndex : index;
+          const pos = dropPosition;
+          tr.draggable = false;
+          draggedRowIndex = null;
+          dropTargetIndex = null;
+          clearRowDragClasses();
+          reorderRowsByDrag(fromIdx, toIdx, pos);
+        });
+
+        tr.addEventListener("dragend", () => {
+          tr.draggable = false;
+          draggedRowIndex = null;
+          dropTargetIndex = null;
+          clearRowDragClasses();
+        });
+
+        tr.innerHTML = `
+          <!-- Embarque1 (Apenas visualização interna - não consta no print - clique para copiar) -->
+          <td
+            onclick="if (event.target === this) copyEmbarque1(${index}, this.querySelector('input'))"
+            class="p-1.5 border-r border-slate-200 bg-slate-50/70 group cursor-pointer"
+            title="${row.embarque1 ? 'Clique para copiar o Embarque1' : 'Digite o código Embarque1'}"
+          >
+            <div class="relative flex items-center">
+              <input
+                type="text"
+                value="${escapeHtml(row.embarque1 || "")}"
+                placeholder="-"
+                onclick="copyEmbarque1(${index}, this)"
+                onchange="updateRowField(${index}, 'embarque1', this.value)"
+                class="w-full text-center font-mono text-xs font-semibold text-slate-700 bg-transparent border border-transparent hover:border-blue-300 hover:bg-blue-50/60 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 ${row.embarque1 ? 'pr-5' : ''} focus:outline-none cursor-pointer transition-colors"
+              />
+              ${
+                row.embarque1
+                  ? `<i data-lucide="copy" class="w-3 h-3 text-slate-400 group-hover:text-blue-600 absolute right-1.5 pointer-events-none transition-colors"></i>`
+                  : ""
+              }
+            </div>
+          </td>
+
+          <!-- Ordem (Alça = para arrastar com o mouse) -->
+          <td class="p-1.5 text-center border-r border-slate-200 select-none">
+            <div
+              onmousedown="this.closest('tr').draggable = true"
+              onmouseup="this.closest('tr').draggable = false"
+              class="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 cursor-grab active:cursor-grabbing transition-colors"
+              title="Clique e arraste com o mouse para mover a linha"
+            >
+              <svg class="w-4 h-4 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <line x1="5" y1="9" x2="19" y2="9"></line>
+                <line x1="5" y1="15" x2="19" y2="15"></line>
+              </svg>
+            </div>
+          </td>
+
+          <!-- Destino -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.destino)}"
+              onchange="updateRowField(${index}, 'destino', this.value)"
+              class="w-full text-center font-bold uppercase bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Rota -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.rota)}"
+              onchange="updateRowField(${index}, 'rota', this.value)"
+              class="w-full font-semibold text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-2 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Placa -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.placa)}"
+              onchange="updateRowField(${index}, 'placa', this.value)"
+              class="w-full text-center font-mono font-semibold ${isPlacaPendente ? "text-red-600 bg-red-50 border-red-200" : "text-slate-700 bg-transparent border-transparent"} border hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Transportador -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.transportador)}"
+              onchange="updateRowField(${index}, 'transportador', this.value)"
+              class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Carregamento Prog -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.saidaProg)}"
+              placeholder="00:00"
+              onchange="updateRowField(${index}, 'saidaProg', this.value)"
+              class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Chegada Carregamento -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.chegadaPani)}"
+              placeholder="Ex: 07:00 ou Prev: 12:00h"
+              onchange="updateRowField(${index}, 'chegadaPani', this.value)"
+              class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Saída Real -->
+          <td class="p-1.5 border-r border-slate-200">
+            <input
+              type="text"
+              value="${escapeHtml(row.saidaReal)}"
+              placeholder="--:--"
+              onchange="updateRowField(${index}, 'saidaReal', this.value)"
+              class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1 py-1 focus:outline-none"
+            />
+          </td>
+
+          <!-- Status -->
+          <td class="p-1.5 border-r border-slate-200">
+            <select
+              onchange="updateRowField(${index}, 'status', this.value)"
+              class="w-full text-xs rounded-md border px-2 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${getStatusBadgeClasses(row.status)}"
+            >
+              ${STATUS_OPTIONS.map(opt => `<option value="${opt}" ${row.status === opt ? "selected" : ""}>${opt}</option>`).join("")}
+            </select>
+          </td>
+
+            <!-- OBS (Risco de Atraso) -->
+          <td class="p-1.5 border-r border-slate-200">
+            <select
+              onchange="updateRowField(${index}, 'obs', this.value)"
+              class="w-full text-xs rounded-md border px-2 py-1.5 cursor-pointer font-bold focus:outline-none transition ${
+                isRisco
+                  ? "bg-[#DC2626] text-white border-red-700"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300"
+              }"
+            >
+              <option value="" class="bg-white text-slate-700" ${row.obs === "" ? "selected" : ""}>-</option>
+              <option value="Risco de Atraso" class="bg-[#DC2626] text-white font-bold" ${row.obs === "Risco de Atraso" ? "selected" : ""}>Risco de Atraso</option>
+            </select>
+          </td>
+
+          <!-- Horário Limite Chegada (DTH ENT PROG do Excel - não alterável) -->
+          <td class="p-1.5 border-r border-slate-200 ${row.limiteLocked ? 'bg-slate-50/80' : ''}" title="${row.limiteLocked ? 'Exatamente a DTH ENT PROG do Excel (não alterável)' : 'Horário Limite Chegada'}">
+            <div class="relative flex items-center justify-center">
+              <input
+                type="text"
+                value="${escapeHtml(row.limiteChegada)}"
+                placeholder="-"
+                ${row.limiteLocked ? 'readonly tabindex="-1"' : `onchange="updateRowField(${index}, 'limiteChegada', this.value)"`}
+                class="w-full text-center font-semibold text-slate-700 bg-transparent border border-transparent ${row.limiteLocked ? 'cursor-default select-all pr-4' : 'hover:border-slate-300 focus:border-blue-500 focus:bg-white'} rounded px-1 py-1 focus:outline-none"
+              />
+              ${row.limiteLocked ? '<i data-lucide="lock" class="w-3 h-3 text-slate-400 absolute right-1 pointer-events-none"></i>' : ''}
+            </div>
+          </td>
+
+          <!-- Rotograma (Incluir, Editar e Abrir direto no Painel Principal) -->
+          <td class="p-1.5 text-center border-r border-slate-200">
+            ${
+              row.rotograma
+                ? `<div class="inline-flex items-center justify-center gap-1">
+                    <a href="${escapeHtml(row.rotograma)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 transition" title="Abrir Rotograma Infolog">
+                      <i data-lucide="map-pin" class="w-3 h-3"></i>
+                      <span>Abrir</span>
+                    </a>
+                    <button onclick="openQuickRotogramaModal(${index})" class="p-1 rounded bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 border border-slate-200 transition" title="Editar ou trocar link do rotograma">
+                      <i data-lucide="pencil" class="w-3 h-3"></i>
+                    </button>
+                  </div>`
+                : `<button onclick="openQuickRotogramaModal(${index})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-transparent hover:border-blue-200 text-[11px] font-medium transition" title="Incluir link do rotograma aqui mesmo">
+                    <i data-lucide="link" class="w-3 h-3"></i>
+                    <span>+ Link</span>
+                  </button>`
+            }
+          </td>
+
+          <!-- Ações -->
+          <td class="p-1.5 text-center">
+            <div class="inline-flex items-center gap-1">
+              <button onclick="duplicateRow(${index})" class="p-1 text-slate-400 hover:text-blue-600 rounded hover:bg-blue-50 transition" title="Duplicar linha">
+                <i data-lucide="copy-plus" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteRow(${index})" class="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 transition" title="Excluir linha">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderRotogramasTab() {
+      const grid = document.getElementById("rotogramasGrid");
+      grid.innerHTML = "";
+
+      appState.rows.forEach((row, index) => {
+        const hasUrl = row.rotograma && row.rotograma.trim() !== "";
+        const card = document.createElement("div");
+        card.className = "border border-slate-200 rounded-xl p-4 bg-slate-50/60 hover:bg-white transition shadow-xs flex flex-col justify-between gap-3";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[11px] font-extrabold rounded bg-[#2C3E50] text-white uppercase">${escapeHtml(row.destino)}</span>
+                <h4 class="font-bold text-sm text-slate-800">${escapeHtml(row.rota)}</h4>
+              </div>
+              <span class="text-[11px] font-mono text-slate-500">${escapeHtml(row.placa)}</span>
+            </div>
+            <label class="block text-[11px] font-semibold text-slate-500 mt-2 mb-1">URL do Rotograma (Infolog Riscos):</label>
+            <input
+              type="url"
+              value="${escapeHtml(row.rotograma || "")}"
+              placeholder="https://infologriscos.com.br/roteirizador/..."
+              onchange="updateRowField(${index}, 'rotograma', this.value)"
+              class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
+            <button
+              onclick="copySingleUrl('${escapeHtml(row.rotograma || "")}')"
+              ${!hasUrl ? "disabled" : ""}
+              class="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40 flex items-center gap-1"
+            >
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copiar Link
+            </button>
+            ${
+              hasUrl
+                ? `<a href="${escapeHtml(row.rotograma)}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                    Abrir Rotograma
+                  </a>`
+                : `<span class="text-[11px] text-slate-400 italic">Sem link cadastrado</span>`
+            }
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    function updateRowField(index, field, value) {
+      if (field === "limiteChegada" && appState.rows[index]?.limiteLocked) return;
+      appState.rows[index][field] = value;
+      saveState();
+      updateKPIUI();
+      renderOperationalTable();
+      renderRotogramasTab();
+      regenerateWhatsAppText(false);
+    }
+
+    function addNewRow() {
+      const newId = "row-" + Date.now();
+      appState.rows.push({
+        id: newId,
+        embarque1: "",
+        destino: "SP",
+        rota: "Nova Rota",
+        placa: "Conf. Prog",
+        transportador: "MB - JC",
+        saidaProg: "15:00",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Confirmação",
+        obs: "",
+        limiteChegada: "17:00",
+        rotograma: ""
+      });
+      saveState();
+      renderAll();
+      showToast("Nova linha adicionada à tabela");
+    }
+
+    function duplicateRow(index) {
+      const original = appState.rows[index];
+      const copy = {
+        ...original,
+        embarque1: "",
+        id: "row-" + Date.now(),
+        rota: original.rota + " (Cópia)"
+      };
+      appState.rows.splice(index + 1, 0, copy);
+      saveState();
+      renderAll();
+      showToast("Linha duplicada com sucesso");
+    }
+
+    function deleteRow(index) {
+      if (appState.rows.length <= 1) {
+        showToast("A tabela precisa ter pelo menos 1 linha", true);
+        return;
+      }
+      appState.rows.splice(index, 1);
+      saveState();
+      renderAll();
+      showToast("Linha removida");
+    }
+
+    function moveRow(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= appState.rows.length) return;
+      const temp = appState.rows[index];
+      appState.rows[index] = appState.rows[targetIndex];
+      appState.rows[targetIndex] = temp;
+      saveState();
+      renderAll();
+    }
+
+    function clearDailyTimes() {
+      appState.rows = appState.rows.map(r => ({
+        ...r,
+        chegadaPani: "",
+        saidaReal: "",
+        obs: ""
+      }));
+      saveState();
+      renderAll();
+      showToast("Horários e observações do dia limpos!");
+    }
+
+    function openConfirmReset() {
+      document.getElementById("confirmModal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeConfirmReset() {
+      document.getElementById("confirmModal").classList.add("hidden");
+    }
+
+    function executeResetToDefault() {
+      const todayBr = getFormattedToday();
+      const now = new Date();
+      const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+      appState.title = `STATUS PANIFRESH - ${todayBr}`;
+      appState.selectedDate = isoToday;
+      appState.rows = appState.rows.map((r, idx) => ({
+        id: r.id || `row-${idx + 1}`,
+        embarque1: "",
+        destino: r.destino,
+        rota: r.rota,
+        placa: "",
+        transportador: "",
+        saidaProg: "",
+        chegadaPani: "",
+        saidaReal: "",
+        status: "AG Confirmação",
+        obs: "",
+        limiteChegada: "",
+        rotograma: ""
+      }));
+
+      document.getElementById("headerTitleInput").value = appState.title;
+      document.getElementById("headerDatePicker").value = appState.selectedDate;
+      saveState();
+      renderAll();
+      closeConfirmReset();
+      showToast("Planilha zerada com sucesso!");
+    }
+
+    // =========================================================================
+    // IMPORTAÇÃO DE PLANILHA EXCEL (.XLSX / .XLS / .CSV)
+    // Suporta tanto a planilha de programação (Tbl_Coletas_PANIFRESH) quanto o modelo Status Panifresh
+    // =========================================================================
+    let currentWorkbook = null;
+    let parsedSheetRecords = [];
+
+    function handleExcelUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          currentWorkbook = XLSX.read(data, { type: "array" });
+
+          document.getElementById("excelFileNameLabel").textContent = file.name;
+          const sheetSelect = document.getElementById("excelSheetSelect");
+          sheetSelect.innerHTML = "";
+
+          currentWorkbook.SheetNames.forEach((name) => {
+            const opt = document.createElement("option");
+            opt.value = name;
+            opt.textContent = name;
+            sheetSelect.appendChild(opt);
+          });
+
+          // Prioriza aba "Programação" ou "Status" se existir
+          const preferredSheet = currentWorkbook.SheetNames.find(n =>
+            n.toLowerCase().includes("program") || n.toLowerCase().includes("status")
+          );
+          if (preferredSheet) {
+            sheetSelect.value = preferredSheet;
+          }
+
+          onExcelSheetChange();
+          document.getElementById("excelImportModal").classList.remove("hidden");
+          lucide.createIcons();
+        } catch (err) {
+          console.error("Erro ao processar Excel:", err);
+          showToast("Não foi possível ler a planilha Excel.", true);
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function closeExcelImportModal() {
+      document.getElementById("excelImportModal").classList.add("hidden");
+      currentWorkbook = null;
+    }
+
+    function normalizeHeaderStr(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[._\-/]+/g, " ")
+        .replace(/\s+/g, " ")
+        .toLowerCase()
+        .trim();
+    }
+
+    function parseExcelDateCell(val) {
+      if (!val) return "";
+      if (val instanceof Date && !isNaN(val)) {
+        const dd = String(val.getDate()).padStart(2, "0");
+        const mm = String(val.getMonth() + 1).padStart(2, "0");
+        const yyyy = val.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+      if (typeof val === "number" && val > 20000 && val < 90000) {
+        const parsed = XLSX.SSF.parse_date_code(val);
+        if (parsed) {
+          return `${String(parsed.d).padStart(2, "0")}/${String(parsed.m).padStart(2, "0")}/${parsed.y}`;
+        }
+      }
+      const str = String(val).trim();
+      const brMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      if (brMatch) {
+        const dd = brMatch[1].padStart(2, "0");
+        const mm = brMatch[2].padStart(2, "0");
+        const yyyy = brMatch[3].length === 2 ? `20${brMatch[3]}` : brMatch[3];
+        return `${dd}/${mm}/${yyyy}`;
+      }
+      return "";
+    }
+
+    function parseExcelTimeCell(val) {
+      if (val === null || val === undefined || val === "") return "";
+      if (val instanceof Date && !isNaN(val)) {
+        const hh = String(val.getHours()).padStart(2, "0");
+        const mm = String(val.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      if (typeof val === "number") {
+        // Fração de dia do Excel (ex: 0.3333 -> 08:00)
+        const totalMinutes = Math.round((val % 1) * 24 * 60);
+        const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
+        const mm = String(totalMinutes % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      return String(val).trim();
+    }
+
+    function mapDestinoFromRow(origemRaw, lojaRaw, destinoRaw, rotaRaw, obsRaw) {
+      const lojaClean = String(lojaRaw || "").trim().toUpperCase();
+      const destinoClean = String(destinoRaw || "").trim().toUpperCase();
+
+      // Prioridade 1: coluna "Loja" removendo a inicial "CD" (ex: CDRJ -> RJ, CD MG -> MG, CD-SP -> SP)
+      if (lojaClean) {
+        const lojaWithoutCd = lojaClean.replace(/^CD[\s\-_]*/i, "").trim();
+        if (lojaWithoutCd) return lojaWithoutCd;
+      }
+
+      // Prioridade 2: coluna "Destino" (caso a planilha já tenha esse campo), também removendo inicial "CD"
+      if (destinoClean) {
+        const destinoWithoutCd = destinoClean.replace(/^CD[\s\-_]*/i, "").trim();
+        if (destinoWithoutCd) return destinoWithoutCd;
+      }
+
+      const combined = `${origemRaw} ${lojaClean} ${destinoClean} ${rotaRaw} ${obsRaw}`.toUpperCase();
+      if (combined.includes("MG") || combined.includes("CONTAGEM") || combined.includes("MINAS")) return "MG";
+      if (combined.includes("RJ") || combined.includes("RIO") || combined.includes("DUQUE") || combined.includes("CAXIAS")) return "RJ";
+      if (combined.includes("JC") || combined.includes("SP") || combined.includes("JANDIRA") || combined.includes("FRESCO") || combined.includes("CONGELADO")) return "SP";
+      return "SP";
+    }
+
+    function parseExactDthEntProgCell(val) {
+      if (val === null || val === undefined || val === "") return "";
+      // Se já veio como texto na planilha Excel, mantém exatamente como está
+      if (typeof val === "string") {
+        return val.trim();
+      }
+      if (val instanceof Date && !isNaN(val)) {
+        const dd = String(val.getDate()).padStart(2, "0");
+        const mm = String(val.getMonth() + 1).padStart(2, "0");
+        const yyyy = val.getFullYear();
+        const hh = String(val.getHours()).padStart(2, "0");
+        const min = String(val.getMinutes()).padStart(2, "0");
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+      if (typeof val === "number") {
+        if (val > 20000 && val < 90000) {
+          const parsed = XLSX.SSF.parse_date_code(val);
+          if (parsed) {
+            const dd = String(parsed.d).padStart(2, "0");
+            const mm = String(parsed.m).padStart(2, "0");
+            const hh = String(parsed.H || 0).padStart(2, "0");
+            const min = String(parsed.M || 0).padStart(2, "0");
+            const hasTimePart = (val % 1) > 0.00001 || parsed.H > 0 || parsed.M > 0;
+            return hasTimePart ? `${dd}/${mm}/${parsed.y} ${hh}:${min}` : `${dd}/${mm}/${parsed.y}`;
+          }
+        }
+        const totalMinutes = Math.round((val % 1) * 24 * 60);
+        const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
+        const mm = String(totalMinutes % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      return String(val).trim();
+    }
+
+    function onExcelSheetChange() {
+      if (!currentWorkbook) return;
+      const sheetName = document.getElementById("excelSheetSelect").value;
+      const worksheet = currentWorkbook.Sheets[sheetName];
+      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+      // Encontra a linha de cabeçalho dinamicamente
+      let headerRowIndex = -1;
+      for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+        const rowNorm = matrix[r].map(normalizeHeaderStr);
+        const hasOrigemOrDestinoOrRota = rowNorm.some(c => c === "origem" || c === "destino" || c === "loja" || c === "rota" || c === "placa" || c.includes("placa carreta") || c.includes("embarque"));
+        const hasDataOrSaida = rowNorm.some(c => c.includes("data") || c.includes("saida") || c.includes("hora") || c.includes("dth"));
+        if (hasOrigemOrDestinoOrRota && hasDataOrSaida) {
+          headerRowIndex = r;
+          break;
+        }
+      }
+
+      parsedSheetRecords = [];
+      if (headerRowIndex !== -1) {
+        const headers = matrix[headerRowIndex].map(normalizeHeaderStr);
+        let idxEmbarque1 = headers.findIndex(h => h === "embarque1" || h === "embarque 1");
+        if (idxEmbarque1 === -1) {
+          idxEmbarque1 = headers.findIndex(h => h.includes("embarque1") || h.includes("embarque 1"));
+        }
+        const idxData = headers.findIndex(h => h === "data" || (h.startsWith("data ") && !h.includes("ent")));
+        const idxOrigem = headers.findIndex(h => h === "origem");
+        const idxLoja = headers.findIndex(h => h === "loja");
+        const idxDestino = headers.findIndex(h => h === "destino");
+        const idxRota = headers.findIndex(h => h === "rota");
+        const idxPlaca = headers.findIndex(h => h === "placa" || (h.includes("placa") && !h.includes("carreta")));
+        const idxPlacaCarreta = headers.findIndex(h => h.includes("placa carreta") || h.includes("carreta"));
+        const idxTransp = headers.findIndex(h => h.includes("transportador"));
+        let idxDthCarregProg = headers.findIndex(h =>
+          h === "dth carreg prog" ||
+          h === "dth carrg prog"
+        );
+        if (idxDthCarregProg === -1) {
+          idxDthCarregProg = headers.findIndex(h =>
+            (h.includes("dth carreg prog") || h.includes("dth carrg prog")) && !h.includes("atraso")
+          );
+        }
+        if (idxDthCarregProg === -1) {
+          idxDthCarregProg = headers.findIndex(h =>
+            h === "carregamento prog" ||
+            h === "carregamento programado" ||
+            h === "saida prog" ||
+            h === "saida programada" ||
+            h === "hora carregamento"
+          );
+        }
+        const idxChegada = headers.findIndex(h => h.includes("chegada carregamento") || h.includes("chegada pani") || h.includes("chegada"));
+        const idxSaidaReal = headers.findIndex(h => h.includes("saida real"));
+        const idxStatus = headers.findIndex(h => h === "status");
+        const idxObs = headers.findIndex(h => h === "obs" || h.includes("observa"));
+        let idxDataEntrProg = headers.findIndex(h =>
+          h === "dth ent prog" ||
+          h === "dth entr prog" ||
+          h.includes("dth ent prog") ||
+          h.includes("dth entr prog")
+        );
+        if (idxDataEntrProg === -1) {
+          idxDataEntrProg = headers.findIndex(h =>
+            h.includes("data ent prog") ||
+            h.includes("data entr prog") ||
+            h.includes("ent prog") ||
+            h.includes("entr prog")
+          );
+        }
+        if (idxDataEntrProg === -1) {
+          idxDataEntrProg = headers.findIndex(h => h.includes("limite"));
+        }
+
+        let lastDate = "";
+        let lastOrigem = "";
+        let lastLoja = "";
+        let lastDestino = "";
+
+        for (let r = headerRowIndex + 1; r < matrix.length; r++) {
+          const line = matrix[r];
+          if (!line || line.every(cell => String(cell).trim() === "")) continue;
+
+          const rawEmbarque1 = (idxEmbarque1 !== -1 && line[idxEmbarque1] !== undefined && line[idxEmbarque1] !== null) ? String(line[idxEmbarque1]).trim() : "";
+          const rawDate = idxData !== -1 ? parseExcelDateCell(line[idxData]) : "";
+          if (rawDate) lastDate = rawDate;
+
+          const rawOrigem = idxOrigem !== -1 ? String(line[idxOrigem] || "").trim() : "";
+          if (rawOrigem) lastOrigem = rawOrigem;
+
+          const rawLoja = idxLoja !== -1 ? String(line[idxLoja] || "").trim() : "";
+          if (rawLoja) lastLoja = rawLoja;
+
+          const rawDest = idxDestino !== -1 ? String(line[idxDestino] || "").trim() : "";
+          if (rawDest) lastDestino = rawDest;
+
+          const rawRota = idxRota !== -1 ? String(line[idxRota] || "").trim() : "";
+          const rawPlaca = idxPlaca !== -1 ? String(line[idxPlaca] || "").trim() : "";
+          const rawObs = idxObs !== -1 ? String(line[idxObs] || "").trim() : "";
+
+          // Ignora linhas de resumo ou totalmente vazias de carga
+          if (!rawRota && !rawPlaca && !rawOrigem && !rawDest && !rawLoja && !rawEmbarque1) continue;
+
+          const destinoNorm = mapDestinoFromRow(rawOrigem || lastOrigem, rawLoja || lastLoja, rawDest || lastDestino, rawRota, rawObs);
+          const placaClean = rawPlaca || "Conf. Prog";
+
+          // Identifica transportador (prioriza coluna "Placa Carreta" e depois "Transportador")
+          const rawPlacaCarreta = idxPlacaCarreta !== -1 ? String(line[idxPlacaCarreta] || "").trim() : "";
+          const rawTranspCol = idxTransp !== -1 ? String(line[idxTransp] || "").trim() : "";
+          let transpClean = rawPlacaCarreta || rawTranspCol;
+          if (!transpClean) {
+            if (rawObs.toUpperCase().includes("LOGMAM")) transpClean = "LOGMAM";
+            else if (destinoNorm === "SP") transpClean = "MB - JC";
+            else if (destinoNorm === "MG" || destinoNorm === "RJ") transpClean = "LOGMAM";
+            else transpClean = rawObs;
+          }
+
+          const saidaProg = idxDthCarregProg !== -1 ? parseExactDthEntProgCell(line[idxDthCarregProg]) : "";
+          const chegadaPani = idxChegada !== -1 ? parseExcelTimeCell(line[idxChegada]) : "";
+          const saidaReal = idxSaidaReal !== -1 ? parseExcelTimeCell(line[idxSaidaReal]) : "";
+          const limiteChegada = idxDataEntrProg !== -1 ? parseExactDthEntProgCell(line[idxDataEntrProg]) : "";
+
+          let statusClean = idxStatus !== -1 ? String(line[idxStatus] || "").trim() : "";
+          if (statusClean.toLowerCase() === "em direção pani" || statusClean.toLowerCase() === "em direcao pani") {
+            statusClean = "Em Direção Carregamento";
+          }
+          if (!STATUS_OPTIONS.includes(statusClean)) {
+            statusClean = placaClean.toLowerCase().includes("conf") ? "AG Confirmação" : "Em Direção Carregamento";
+          }
+
+          const obsClean = rawObs === "Risco de Atraso" ? "Risco de Atraso" : "";
+
+          parsedSheetRecords.push({
+            embarque1: rawEmbarque1,
+            date: lastDate || getSelectedBrDate(),
+            destino: destinoNorm,
+            rawRota,
+            rawObs,
+            placa: placaClean,
+            transportador: transpClean,
+            saidaProg,
+            chegadaPani,
+            saidaReal,
+            status: statusClean,
+            obs: obsClean,
+            limiteChegada
+          });
+        }
+      }
+
+      // Preenche o seletor de datas únicas encontradas na planilha
+      const dateSelect = document.getElementById("excelDateSelect");
+      const dateFilterWrap = document.getElementById("excelDateFilterWrap");
+      const uniqueDates = [...new Set(parsedSheetRecords.map(item => item.date).filter(Boolean))];
+
+      dateSelect.innerHTML = "";
+      if (uniqueDates.length > 0) {
+        dateFilterWrap.classList.remove("hidden");
+        uniqueDates.forEach(d => {
+          const count = parsedSheetRecords.filter(item => item.date === d).length;
+          const opt = document.createElement("option");
+          opt.value = d;
+          opt.textContent = `${d} (${count} cargas)`;
+          dateSelect.appendChild(opt);
+        });
+
+        // Se a data atual selecionada no sistema existir na planilha, já seleciona ela
+        const currentBr = getSelectedBrDate();
+        if (uniqueDates.includes(currentBr)) {
+          dateSelect.value = currentBr;
+        }
+      } else {
+        dateFilterWrap.classList.add("hidden");
+      }
+
+      updateExcelPreviewCount();
+    }
+
+    function updateExcelPreviewCount() {
+      const selectedDate = document.getElementById("excelDateSelect").value;
+      const filtered = selectedDate
+        ? parsedSheetRecords.filter(r => r.date === selectedDate)
+        : parsedSheetRecords;
+      document.getElementById("excelPreviewCount").textContent = `${filtered.length} carga(s)`;
+    }
+
+    function confirmExcelImport() {
+      const selectedDate = document.getElementById("excelDateSelect").value;
+      const preserveLinks = document.getElementById("excelPreserveLinksCheck").checked;
+
+      const filtered = selectedDate
+        ? parsedSheetRecords.filter(r => r.date === selectedDate)
+        : parsedSheetRecords;
+
+      if (filtered.length === 0) {
+        showToast("Nenhuma carga encontrada para importar.", true);
+        return;
+      }
+
+      // Mapa de links existentes para reaproveitar se solicitado
+      const existingLinksByRota = {};
+      if (preserveLinks) {
+        appState.rows.forEach(r => {
+          if (r.rotograma && r.rotograma.trim() !== "") {
+            existingLinksByRota[r.rota.trim().toUpperCase()] = r.rotograma.trim();
+          }
+        });
+      }
+
+      // Ordena por Destino (MG -> RJ -> SP) mantendo a ordem interna da planilha
+      const destinoOrder = { MG: 1, RJ: 2, SP: 3 };
+      const sorted = [...filtered].sort((a, b) => {
+        const oa = destinoOrder[a.destino] || 99;
+        const ob = destinoOrder[b.destino] || 99;
+        return oa - ob;
+      });
+
+      const newRows = sorted.map((item, idx) => {
+        const rotaName = item.rawRota || `Rota ${idx + 1}`;
+        const savedLink = existingLinksByRota[rotaName.toUpperCase()] || "";
+
+        return {
+          id: `row-${Date.now()}-${idx}`,
+          embarque1: item.embarque1 || "",
+          destino: item.destino,
+          rota: rotaName,
+          placa: item.placa,
+          transportador: item.transportador,
+          saidaProg: item.saidaProg || "",
+          chegadaPani: item.chegadaPani,
+          saidaReal: item.saidaReal,
+          status: item.status,
+          obs: item.obs,
+          limiteChegada: item.limiteChegada,
+          limiteLocked: Boolean(item.limiteChegada),
+          rotograma: savedLink
+        };
+      });
+
+      appState.rows = newRows;
+
+      // Atualiza a data do cabeçalho com a data importada
+      if (selectedDate && selectedDate.includes("/")) {
+        const [dd, mm, yyyy] = selectedDate.split("/");
+        appState.selectedDate = `${yyyy}-${mm}-${dd}`;
+        appState.title = `STATUS PANIFRESH - ${selectedDate}`;
+        document.getElementById("headerDatePicker").value = appState.selectedDate;
+        document.getElementById("headerTitleInput").value = appState.title;
+      }
+
+      saveState();
+      renderAll();
+      closeExcelImportModal();
+      showToast(`${newRows.length} cargas importadas da planilha com sucesso!`);
+    }
+
+    // =========================================================================
+    // IMPORTAÇÃO DO SISTEMA DE RASTREIO (CRUZAMENTO PELA CHAVE EMBARQUE1)
+    // =========================================================================
+    let trackingMatchesCache = [];
+
+    function normalizeShipmentKey(val) {
+      if (val === null || val === undefined) return "";
+      return String(val).trim().replace(/\.0$/, "").toUpperCase();
+    }
+
+    function stripTrailingDateFromShipmentKey(key) {
+      if (!key) return "";
+      return key
+        .replace(/(?:\s*[-_/]?\s*)\d{2}[\/\-]\d{2}[\/\-]\d{2,4}$/, "")
+        .replace(/(?:\s*[-_/]?\s*)\d{4}[\/\-]\d{2}[\/\-]\d{2}$/, "")
+        .trim();
+    }
+
+    function buildShipmentCandidateKeys(val) {
+      const norm = normalizeShipmentKey(val);
+      if (!norm) return [];
+      const keys = [norm];
+      const stripped = stripTrailingDateFromShipmentKey(norm);
+      if (stripped && stripped !== norm) {
+        keys.push(stripped);
+      }
+      return keys;
+    }
+
+    function extractHourMinuteFromCell(val) {
+      if (val === null || val === undefined || val === "") return "";
+      if (val instanceof Date && !isNaN(val)) {
+        const hh = String(val.getHours()).padStart(2, "0");
+        const mm = String(val.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      if (typeof val === "number") {
+        const totalMinutes = Math.round((val % 1) * 24 * 60);
+        const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
+        const mm = String(totalMinutes % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      const str = String(val).trim();
+      const dtMatch = str.match(/(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (dtMatch) {
+        return `${dtMatch[1].padStart(2, "0")}:${dtMatch[2]}`;
+      }
+      return "";
+    }
+
+    function mapTrackingStatus(etapaRaw, chegadaReal, saidaReal, currentStatus) {
+      const etapa = String(etapaRaw || "").trim().toUpperCase();
+      if (saidaReal || etapa === "EM TRÂNSITO" || etapa === "EM TRANSITO" || etapa === "ENTREGUE" || etapa === "FINALIZADO") {
+        return "Em Direção CD";
+      }
+      if (etapa === "EM CARREGAMENTO") {
+        return chegadaReal ? "Em Carregamento" : "Em Direção Carregamento";
+      }
+      if (etapa === "AGENDADO") {
+        return currentStatus === "AG Veiculo - 2 ° Viagem" ? "AG Veiculo - 2 ° Viagem" : "AG Confirmação";
+      }
+      if (etapa === "PARALISADO") {
+        if (saidaReal) return "Em Direção CD";
+        if (chegadaReal) return "Em Carregamento";
+        return "Em Direção Carregamento";
+      }
+      if (etapa === "CANCELADO") {
+        return currentStatus || "AG Confirmação";
+      }
+      return currentStatus || "Em Direção Carregamento";
+    }
+
+    function handleTrackingUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array", cellDates: true });
+
+          const trackingMap = {};
+          const trackingRecords = [];
+
+          // Varre as abas procurando a tabela do rastreamento (DOC_PROPRIO_CLIENTE / N_PLANO / EMBARQUE)
+          wb.SheetNames.forEach((sheetName) => {
+            const ws = wb.Sheets[sheetName];
+            const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+            let headerIdx = -1;
+            for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+              const rowNorm = matrix[r].map(normalizeHeaderStr);
+              const hasKey = rowNorm.some(c =>
+                c === "n plano" ||
+                c === "doc proprio cliente" ||
+                c === "doc proprio" ||
+                c.includes("doc proprio") ||
+                c === "embarque" ||
+                c === "embarque1" ||
+                c === "embarque 1"
+              );
+              const hasInfo = rowNorm.some(c =>
+                c === "etapa" ||
+                c === "placa veiculo" ||
+                c === "placa" ||
+                c === "transportadora" ||
+                c === "origem chegada real" ||
+                c === "inicio real"
+              );
+              if (hasKey && hasInfo) {
+                headerIdx = r;
+                break;
+              }
+            }
+
+            if (headerIdx === -1) return;
+
+            const headers = matrix[headerIdx].map(normalizeHeaderStr);
+            const idxPlano = headers.findIndex(h => h === "n plano" || h === "embarque1" || h === "embarque 1" || h === "embarque");
+            const idxDocCliente = headers.findIndex(h => h === "doc proprio cliente" || h === "doc proprio" || h.includes("doc proprio"));
+            const idxEtapa = headers.findIndex(h => h === "etapa");
+            const idxTransp = headers.findIndex(h => h === "transportadora" || h === "transportador");
+            const idxPlaca = headers.findIndex(h => h === "placa veiculo" || h === "placa");
+            const idxChegadaReal = headers.findIndex(h => h === "origem chegada real" || h === "primeiro evento ch origem");
+            const idxInicioReal = headers.findIndex(h => h === "inicio real");
+            const idxTempo = headers.findIndex(h => h === "proximo ponto tempo");
+
+            for (let r = headerIdx + 1; r < matrix.length; r++) {
+              const line = matrix[r];
+              if (!line || line.every(cell => String(cell).trim() === "")) continue;
+
+              const rawPlano = idxPlano !== -1 ? line[idxPlano] : "";
+              const rawDocCliente = idxDocCliente !== -1 ? line[idxDocCliente] : "";
+
+              const candidateKeys = [
+                ...buildShipmentCandidateKeys(rawDocCliente),
+                ...buildShipmentCandidateKeys(rawPlano)
+              ];
+              if (candidateKeys.length === 0) continue;
+
+              const etapa = idxEtapa !== -1 ? String(line[idxEtapa] || "").trim() : "";
+              const transportadora = idxTransp !== -1 ? String(line[idxTransp] || "").trim() : "";
+              const placa = idxPlaca !== -1 ? String(line[idxPlaca] || "").trim().toUpperCase() : "";
+              const chegadaReal = idxChegadaReal !== -1 ? extractHourMinuteFromCell(line[idxChegadaReal]) : "";
+              const inicioReal = idxInicioReal !== -1 ? extractHourMinuteFromCell(line[idxInicioReal]) : "";
+              const proximoTempo = idxTempo !== -1 ? String(line[idxTempo] || "").trim() : "";
+
+              const rec = {
+                candidateKeys,
+                docCliente: normalizeShipmentKey(rawDocCliente),
+                nPlano: normalizeShipmentKey(rawPlano),
+                etapa,
+                transportadora,
+                placa,
+                chegadaReal,
+                inicioReal,
+                proximoTempo
+              };
+
+              trackingRecords.push(rec);
+              candidateKeys.forEach((k) => {
+                trackingMap[k] = rec;
+              });
+            }
+          });
+
+          // Cruza exclusivamente com as rotas já adicionadas no painel pela chave Embarque1
+          trackingMatchesCache = [];
+          let rowsWithEmbarque = 0;
+
+          appState.rows.forEach((row, rowIndex) => {
+            const rawKeyDisplay = String(row.embarque1 || "").trim();
+            const rowKeys = buildShipmentCandidateKeys(rawKeyDisplay);
+            if (rowKeys.length === 0) return;
+            rowsWithEmbarque++;
+
+            let rec = null;
+            for (const k of rowKeys) {
+              if (trackingMap[k]) {
+                rec = trackingMap[k];
+                break;
+              }
+            }
+
+            // Fallback por prefixo caso o código no painel seja a base (ex: GRTRMG41)
+            if (!rec) {
+              const baseKey = rowKeys[rowKeys.length - 1];
+              if (baseKey.length >= 5) {
+                rec = trackingRecords.find(r =>
+                  r.candidateKeys.some(ck => ck.startsWith(baseKey))
+                ) || null;
+              }
+            }
+
+            if (!rec) return;
+
+            const newPlaca = rec.placa || row.placa;
+            const newTransp = rec.transportador || row.transportador;
+            const newChegada = rec.chegadaReal || row.chegadaPani;
+            const newSaidaReal = rec.inicioReal || row.saidaReal;
+            const newStatus = mapTrackingStatus(rec.etapa, newChegada, newSaidaReal, row.status);
+            const isDelayRisk =
+              rec.etapa.toUpperCase() === "PARALISADO" ||
+              rec.etapa.toUpperCase() === "CANCELADO" ||
+              rec.proximoTempo.toUpperCase().includes("ATR") ||
+              row.obs === "Risco de Atraso";
+            const newObs = isDelayRisk ? "Risco de Atraso" : "";
+
+            const preservedSaidaProg = row.saidaProg || "";
+            trackingMatchesCache.push({
+              rowIndex,
+              key: rawKeyDisplay,
+              rota: row.rota,
+              placa: newPlaca,
+              transportador: newTransp,
+              saidaProg: preservedSaidaProg,
+              chegadaPani: newChegada,
+              saidaReal: newSaidaReal,
+              status: newStatus,
+              obs: newObs
+            });
+          });
+
+          document.getElementById("trackingFileNameLabel").textContent = `${file.name} • Chave: Embarque1 (DOC_PROPRIO_CLIENTE / N_PLANO)`;
+          document.getElementById("trackingPanelEmbarqueCount").textContent = rowsWithEmbarque;
+          document.getElementById("trackingMatchedCount").textContent = trackingMatchesCache.length;
+          document.getElementById("trackingUnmatchedCount").textContent = Math.max(0, rowsWithEmbarque - trackingMatchesCache.length);
+
+          const noEmbWarn = document.getElementById("trackingNoEmbarqueWarning");
+          const tableWrap = document.getElementById("trackingPreviewTableWrap");
+          const previewBody = document.getElementById("trackingPreviewTableBody");
+          const confirmBtn = document.getElementById("btnConfirmTrackingImport");
+
+          if (rowsWithEmbarque === 0) {
+            noEmbWarn.classList.remove("hidden");
+          } else {
+            noEmbWarn.classList.add("hidden");
+          }
+
+          previewBody.innerHTML = "";
+          if (trackingMatchesCache.length === 0) {
+            tableWrap.classList.add("hidden");
+            confirmBtn.disabled = true;
+          } else {
+            tableWrap.classList.remove("hidden");
+            confirmBtn.disabled = false;
+
+            trackingMatchesCache.forEach((m) => {
+              const tr = document.createElement("tr");
+              tr.className = "hover:bg-slate-50";
+              tr.innerHTML = `
+                <td class="py-2 px-2.5 text-center font-mono font-bold text-indigo-700">${escapeHtml(m.key)}</td>
+                <td class="py-2 px-2.5 font-semibold text-slate-800">${escapeHtml(m.rota)}</td>
+                <td class="py-2 px-2.5 text-center font-mono font-semibold text-slate-700">${escapeHtml(m.placa || "-")}</td>
+                <td class="py-2 px-2.5 text-center text-slate-700">${escapeHtml(m.transportador || "-")}</td>
+                <td class="py-2 px-2.5 text-center font-medium text-slate-700">${escapeHtml(m.saidaProg || "-")}</td>
+                <td class="py-2 px-2.5 text-center font-medium text-slate-700">${escapeHtml(m.chegadaPani || "-")}</td>
+                <td class="py-2 px-2.5 text-center font-medium text-slate-700">${escapeHtml(m.saidaReal || "-")}</td>
+                <td class="py-2 px-2.5 text-center">
+                  <span class="inline-block px-2 py-0.5 rounded border text-[11px] ${getStatusBadgeClasses(m.status)}">${escapeHtml(m.status)}</span>
+                </td>
+                <td class="py-2 px-2.5 text-center">
+                  ${
+                    m.obs === "Risco de Atraso"
+                      ? `<span class="inline-block px-2 py-0.5 rounded bg-[#DC2626] text-white font-bold text-[11px]">Risco de Atraso</span>`
+                      : `<span class="text-slate-400">-</span>`
+                  }
+                </td>
+              `;
+              previewBody.appendChild(tr);
+            });
+          }
+
+          document.getElementById("trackingImportModal").classList.remove("hidden");
+          lucide.createIcons();
+        } catch (err) {
+          console.error("Erro ao ler planilha de rastreio:", err);
+          showToast("Não foi possível ler a planilha de rastreio.", true);
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function closeTrackingImportModal() {
+      document.getElementById("trackingImportModal").classList.add("hidden");
+    }
+
+    function confirmTrackingImport() {
+      if (!trackingMatchesCache.length) {
+        showToast("Nenhuma rota vinculada para atualizar.", true);
+        return;
+      }
+
+      trackingMatchesCache.forEach((m) => {
+        const row = appState.rows[m.rowIndex];
+        if (!row) return;
+
+        row.placa = m.placa;
+        row.transportador = m.transportador;
+        if (m.saidaProg) {
+          row.saidaProg = m.saidaProg;
+        }
+        row.chegadaPani = m.chegadaPani;
+        row.saidaReal = m.saidaReal;
+        row.status = m.status;
+        row.obs = m.obs;
+        // Limite de Chegada (DTH ENT PROG do Excel) nunca é alterado pelo rastreio
+      });
+
+      saveState();
+      renderAll();
+      closeTrackingImportModal();
+      showToast(`${trackingMatchesCache.length} rota(s) atualizada(s) com os dados do rastreio!`);
+    }
+
+    function syncMessageWithLinksUI() {
+      const enabled = appState.includeLinksInMessage !== false;
+      const chkMain = document.getElementById("chkMessageWithLinksMain");
+      const chkModal = document.getElementById("chkMessageWithLinksModal");
+      const hintEl = document.getElementById("whatsappPreviewHint");
+
+      if (chkMain) chkMain.checked = enabled;
+      if (chkModal) chkModal.checked = enabled;
+      if (hintEl) {
+        hintEl.textContent = enabled
+          ? "* O texto acima exibe apenas os riscos de atraso e os rotogramas das rotas já liberadas, sincronizados automaticamente com a tabela."
+          : "* Seção de links desativada: o texto acima exibe apenas o cabeçalho STATUS e os riscos de atraso.";
+      }
+    }
+
+    function toggleMessageWithLinks(checked) {
+      appState.includeLinksInMessage = Boolean(checked);
+      syncMessageWithLinksUI();
+      saveState();
+      regenerateWhatsAppText(false);
+    }
+
+    // Geração automática do Texto Formatado para WhatsApp
+    function buildWhatsAppText() {
+      const selectedDate = getSelectedBrDate();
+      const lines = [];
+      lines.push(`*STATUS - ${selectedDate}*`);
+      lines.push("");
+
+      // Bloco de Riscos de Atraso
+      lines.push("*⚠️ RISCOS DE ATRASO:*");
+      const riscoRows = appState.rows.filter(r => r.obs === "Risco de Atraso");
+      if (riscoRows.length > 0) {
+        riscoRows.forEach(r => {
+          const placaInfo = r.placa ? ` (${r.placa})` : "";
+          const limiteInfo = r.limiteChegada ? ` | Limite: ${r.limiteChegada}` : "";
+          lines.push(`• ${r.rota}${placaInfo} - ${r.status}${limiteInfo}`);
+        });
+      } else {
+        lines.push("• Nenhum risco de atraso registrado");
+      }
+
+      if (appState.includeLinksInMessage !== false) {
+        lines.push("");
+
+        // Bloco de Rotas Liberadas (Em Direção CD) com links de Rotograma
+        lines.push("*✅ ROTAS LIBERADAS (ROTOGRAMAS):*");
+        const liberadasRows = appState.rows.filter(r => r.status === "Em Direção CD");
+        if (liberadasRows.length > 0) {
+          liberadasRows.forEach(r => {
+            const placaInfo = r.placa ? ` (${r.placa})` : "";
+            const horarioSaida = (r.saidaReal && r.saidaReal.trim() !== "")
+              ? r.saidaReal.trim()
+              : (r.saidaProg && r.saidaProg.trim() !== "" ? r.saidaProg.trim() : "-");
+            const linkInfo = (r.rotograma && r.rotograma.trim() !== "")
+              ? r.rotograma.trim()
+              : "Link não cadastrado";
+            lines.push(`• ${r.rota}${placaInfo} - Saída: ${horarioSaida}: ${linkInfo}`);
+          });
+        } else {
+          lines.push("• Nenhuma carga liberada no momento");
+        }
+      }
+
+      return lines.join("\n");
+    }
+
+    function regenerateWhatsAppText(notify = false) {
+      const text = buildWhatsAppText();
+      const mainArea = document.getElementById("quickWhatsAppTextarea");
+      const modalArea = document.getElementById("modalWhatsAppTextarea");
+      if (mainArea) mainArea.value = text;
+      if (modalArea) modalArea.value = text;
+      if (notify) {
+        showToast("Texto sincronizado com a tabela!");
+      }
+    }
+
+    function syncModalTextToMain(val) {
+      document.getElementById("quickWhatsAppTextarea").value = val;
+    }
+
+    function copyWhatsAppText() {
+      const text = document.getElementById("quickWhatsAppTextarea").value;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("Texto copiado para a área de transferência!");
+      });
+    }
+
+    function copyModalWhatsAppText() {
+      const text = document.getElementById("modalWhatsAppTextarea").value;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("Texto copiado! Cole no WhatsApp.");
+      });
+    }
+
+    function prepareWhatsAppLink(e) {
+      const text = document.getElementById("modalWhatsAppTextarea").value;
+      const encoded = encodeURIComponent(text);
+      e.currentTarget.href = `https://web.whatsapp.com/send?text=${encoded}`;
+    }
+
+    // Renderização do Print Limpo idêntico à planilha Excel
+    function renderCleanPrintTable() {
+      const title = document.getElementById("headerTitleInput").value.trim() || "STATUS PANIFRESH - 10/12/2026";
+      const selectedDateStr = getSelectedBrDate();
+      document.getElementById("printTitleText").textContent = title;
+      document.getElementById("printTimestamp").textContent = `Atualizado em ${selectedDateStr}`;
+
+      const kpis = calculateKPIs();
+      document.getElementById("printKpiTotal").textContent = kpis.total;
+      document.getElementById("printKpiLiberados").textContent = kpis.liberados;
+      document.getElementById("printKpiCarregamento").textContent = kpis.emCarregamento;
+      document.getElementById("printKpiAgCarregamento").textContent = kpis.agCarregamento;
+      document.getElementById("printKpiRisco").textContent = kpis.riscoAtraso;
+
+      const riscoBox = document.getElementById("printKpiRiscoBox");
+      const riscoHeader = document.getElementById("printKpiRiscoHeader");
+      const riscoVal = document.getElementById("printKpiRisco");
+
+      if (kpis.riscoAtraso > 0) {
+        riscoBox.className = "border border-red-600 rounded overflow-hidden";
+        riscoHeader.className = "bg-[#DC2626] text-[10px] font-bold text-white py-1 border-b border-red-700";
+        riscoVal.className = "text-base font-extrabold bg-[#DC2626] text-white py-1.5";
+      } else {
+        riscoBox.className = "border border-slate-300 rounded overflow-hidden";
+        riscoHeader.className = "bg-slate-100 text-[10px] font-bold text-slate-600 py-1 border-b border-slate-300";
+        riscoVal.className = "text-base font-extrabold bg-white text-slate-800 py-1.5";
+      }
+
+      const tbody = document.getElementById("printTableBody");
+      tbody.innerHTML = "";
+
+      const todayStr = selectedDateStr;
+      const totalRows = appState.rows.length;
+
+      // Calcula rowspan para células consecutivas com o mesmo Destino (igual à planilha)
+      const destRowSpans = new Array(totalRows).fill(0);
+      let i = 0;
+      while (i < totalRows) {
+        let count = 1;
+        while (
+          i + count < totalRows &&
+          appState.rows[i + count].destino.trim().toUpperCase() === appState.rows[i].destino.trim().toUpperCase()
+        ) {
+          count++;
+        }
+        destRowSpans[i] = count;
+        i += count;
+      }
+
+      appState.rows.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        const isRisco = row.obs === "Risco de Atraso";
+        const isPlacaConf = row.placa.trim().toLowerCase().includes("conf");
+        const statusStyle = getPrintStatusColors(row.status);
+
+        let html = "";
+
+        // Coluna Data mesclada na primeira linha (igual à planilha)
+        if (idx === 0) {
+          html += `<td rowspan="${totalRows}" style="font-weight: 600; color: #334155; background: #ffffff;">${todayStr}</td>`;
+        }
+
+        // Coluna Destino mesclada por grupo (MG, RJ, SP)
+        if (destRowSpans[idx] > 0) {
+          html += `<td rowspan="${destRowSpans[idx]}" style="font-weight: 700; color: #0f172a; background: #f8fafc;">${escapeHtml(row.destino.toUpperCase())}</td>`;
+        }
+
+        html += `
+          <td style="font-weight: 600; color: #1e293b;">${escapeHtml(row.rota)}</td>
+          <td style="font-weight: 600; color: ${isPlacaConf ? "#dc2626" : "#334155"};">${escapeHtml(row.placa)}</td>
+          <td style="color: #334155;">${escapeHtml(row.transportador)}</td>
+          <td style="color: #334155;">${escapeHtml(row.saidaProg)}</td>
+          <td style="color: #334155;">${escapeHtml(row.chegadaPani)}</td>
+          <td style="color: #334155;">${escapeHtml(row.saidaReal)}</td>
+          <td style="background-color: ${statusStyle.bg}; color: ${statusStyle.text}; font-weight: ${statusStyle.weight};">${escapeHtml(row.status)}</td>
+          <td style="background-color: ${isRisco ? "#DC2626" : "#ffffff"}; color: ${isRisco ? "#ffffff" : "#334155"}; font-weight: ${isRisco ? "700" : "400"};">${escapeHtml(row.obs || "-")}</td>
+          <td style="font-weight: 600; color: #1e293b;">${escapeHtml(row.limiteChegada)}</td>
+        `;
+
+        tr.innerHTML = html;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openWhatsAppModal() {
+      renderCleanPrintTable();
+      document.getElementById("modalWhatsAppTextarea").value = document.getElementById("quickWhatsAppTextarea").value;
+      document.getElementById("whatsappModal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeWhatsAppModal() {
+      document.getElementById("whatsappModal").classList.add("hidden");
+    }
+
+    async function renderPrintCanvas(target) {
+      const scrollContainer = target.parentElement;
+      const prevScrollLeft = scrollContainer ? scrollContainer.scrollLeft : 0;
+      if (scrollContainer) scrollContainer.scrollLeft = 0;
+
+      const fullWidth = Math.ceil(target.scrollWidth);
+      const fullHeight = Math.ceil(target.scrollHeight);
+
+      try {
+        return await html2canvas(target, {
+          scale: 2,
+          backgroundColor: "#ffffff",
+          useCORS: true,
+          width: fullWidth,
+          height: fullHeight,
+          windowWidth: Math.max(document.documentElement.clientWidth, fullWidth + 64),
+          scrollX: 0,
+          scrollY: 0
+        });
+      } finally {
+        if (scrollContainer) scrollContainer.scrollLeft = prevScrollLeft;
+      }
+    }
+
+    async function copyPrintImageToClipboard() {
+      const target = document.getElementById("printCaptureArea");
+      const btn = document.getElementById("btnCopyImage");
+      const originalHtml = btn.innerHTML;
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = `<span>Gerando imagem...</span>`;
+
+        const canvas = await renderPrintCanvas(target);
+
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            showToast("Erro ao gerar imagem.", true);
+            return;
+          }
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({ "image/png": blob })
+            ]);
+            showToast("Imagem copiada! Agora dê Ctrl+V no WhatsApp.");
+          } catch (err) {
+            console.warn("Clipboard API bloqueada, fazendo download:", err);
+            downloadCanvas(canvas);
+            showToast("Imagem baixada (seu navegador bloqueou cópia direta).");
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            lucide.createIcons();
+          }
+        }, "image/png");
+      } catch (error) {
+        console.error(error);
+        showToast("Falha ao capturar print.", true);
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    }
+
+    async function downloadPrintImage() {
+      const target = document.getElementById("printCaptureArea");
+      try {
+        const canvas = await renderPrintCanvas(target);
+        downloadCanvas(canvas);
+        showToast("PNG baixado com sucesso!");
+      } catch (e) {
+        showToast("Erro ao baixar imagem.", true);
+      }
+    }
+
+    function downloadCanvas(canvas) {
+      const link = document.createElement("a");
+      const dateSlug = getSelectedBrDate().replace(/\//g, "-");
+      link.download = `Status-Panifresh-${dateSlug}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    function switchTab(tab) {
+      const opView = document.getElementById("viewOperacional");
+      const rotView = document.getElementById("viewRotogramas");
+      const opBtn = document.getElementById("tabOperacionalBtn");
+      const rotBtn = document.getElementById("tabRotogramasBtn");
+
+      if (tab === "operacional") {
+        opView.classList.remove("hidden");
+        rotView.classList.add("hidden");
+        opBtn.className = "px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition bg-blue-600 text-white shadow";
+        rotBtn.className = "px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white";
+      } else {
+        opView.classList.add("hidden");
+        rotView.classList.remove("hidden");
+        rotBtn.className = "px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition bg-blue-600 text-white shadow";
+        opBtn.className = "px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition text-slate-300 hover:text-white";
+        renderRotogramasTab();
+      }
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopyText(text, successMsg);
+        });
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      const tempInput = document.createElement("textarea");
+      tempInput.value = text;
+      tempInput.style.position = "fixed";
+      tempInput.style.opacity = "0";
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (e) {
+        showToast("Não foi possível copiar o dado.", true);
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function copyEmbarque1(index, el) {
+      const val = String(appState.rows[index]?.embarque1 || "").trim();
+      if (!val) return;
+      copyTextToClipboard(val, `Embarque1 "${val}" copiado!`);
+      if (el) {
+        el.classList.add("bg-emerald-100", "border-emerald-400", "text-emerald-800");
+        setTimeout(() => {
+          el.classList.remove("bg-emerald-100", "border-emerald-400", "text-emerald-800");
+        }, 650);
+      }
+    }
+
+    let quickRotogramaRowIndex = null;
+
+    function openQuickRotogramaModal(index) {
+      const row = appState.rows[index];
+      if (!row) return;
+      quickRotogramaRowIndex = index;
+
+      const subtitle = document.getElementById("quickRotogramaSubtitle");
+      const input = document.getElementById("quickRotogramaUrlInput");
+      const removeBtn = document.getElementById("btnRemoveQuickRotograma");
+
+      const destinoTxt = row.destino ? `[${row.destino}] ` : "";
+      const placaTxt = row.placa ? ` • Placa: ${row.placa}` : "";
+      subtitle.textContent = `${destinoTxt}${row.rota}${placaTxt}`;
+
+      const currentUrl = (row.rotograma || "").trim();
+      input.value = currentUrl;
+
+      if (currentUrl) {
+        removeBtn.classList.remove("hidden");
+      } else {
+        removeBtn.classList.add("hidden");
+      }
+
+      document.getElementById("quickRotogramaModal").classList.remove("hidden");
+      lucide.createIcons();
+
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 40);
+    }
+
+    function openFirstMissingRotogramaModal() {
+      const missingIdx = appState.rows.findIndex(
+        r => r.status === "Em Direção CD" && (!r.rotograma || r.rotograma.trim() === "")
+      );
+      if (missingIdx !== -1) {
+        openQuickRotogramaModal(missingIdx);
+      } else if (appState.rows.length > 0) {
+        openQuickRotogramaModal(0);
+      }
+    }
+
+    function closeQuickRotogramaModal() {
+      document.getElementById("quickRotogramaModal").classList.add("hidden");
+      quickRotogramaRowIndex = null;
+    }
+
+    function saveQuickRotogramaModal() {
+      if (quickRotogramaRowIndex === null) return;
+      const val = document.getElementById("quickRotogramaUrlInput").value.trim();
+      const idx = quickRotogramaRowIndex;
+      closeQuickRotogramaModal();
+      updateRowField(idx, "rotograma", val);
+      showToast(val ? "Link do rotograma salvo!" : "Link do rotograma removido!");
+    }
+
+    function removeQuickRotogramaLink() {
+      if (quickRotogramaRowIndex === null) return;
+      const idx = quickRotogramaRowIndex;
+      closeQuickRotogramaModal();
+      updateRowField(idx, "rotograma", "");
+      showToast("Link do rotograma removido!");
+    }
+
+    async function pasteClipboardToQuickRotograma() {
+      const input = document.getElementById("quickRotogramaUrlInput");
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          input.value = text.trim();
+          input.focus();
+          showToast("Link colado da área de transferência!");
+        }
+      } catch (err) {
+        input.focus();
+        showToast("Use Ctrl+V no campo para colar o link.", true);
+      }
+    }
+
+    function copySingleUrl(url) {
+      if (!url) return;
+      copyTextToClipboard(url, "Link do rotograma copiado!");
+    }
+
+    function renderAll() {
+      updateKPIUI();
+      renderOperationalTable();
+      renderRotogramasTab();
+      regenerateWhatsAppText(false);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    let toastTimeout;
+    function showToast(message, isError = false) {
+      const toast = document.getElementById("toast");
+      const msgEl = document.getElementById("toastMessage");
+      const iconEl = document.getElementById("toastIcon");
+
+      msgEl.textContent = message;
+      iconEl.setAttribute("data-lucide", isError ? "alert-circle" : "check-circle");
+      iconEl.className = isError ? "w-4 h-4 text-red-400" : "w-4 h-4 text-emerald-400";
+      lucide.createIcons();
+
+      toast.classList.remove("translate-y-20", "opacity-0");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add("translate-y-20", "opacity-0");
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
