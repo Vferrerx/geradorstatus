@@ -7,7 +7,7 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <!-- html2canvas para gerar print limpo -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- SheetJS (xlsx) para leitura e importação de planilhas Excel -->
@@ -230,7 +230,7 @@
     <!-- ABA 1: PAINEL OPERACIONAL -->
     <div id="viewOperacional" class="space-y-4">
       <!-- Aviso Discreto de Rotas Liberadas sem Link -->
-      <div id="missingRotogramaBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+      <div id="missingRotogramaBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm">
         <div class="flex items-center gap-2">
           <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0"></i>
           <span id="missingRotogramaText">Atenção: há rota(s) liberada(s) sem link de rotograma cadastrado.</span>
@@ -273,7 +273,7 @@
           </button>
 
           <button
-            onclick="clearDailyTimes()"
+            onclick="openConfirmClearTimes()"
             class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border border-slate-300"
             title="Limpa Chegada Carregamento, Saída Real e OBS para começar um novo turno"
           >
@@ -547,7 +547,7 @@
               Texto Formatado para WhatsApp
             </span>
             <div class="flex flex-wrap items-center gap-2">
-              <label class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none shadow-2xs transition" title="Ativar ou desativar a seção de links de rotogramas na mensagem">
+              <label class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none shadow-sm transition" title="Ativar ou desativar a seção de links de rotogramas na mensagem">
                 <input
                   id="chkMessageWithLinksModal"
                   type="checkbox"
@@ -591,22 +591,22 @@
   </div>
 
   <!-- MODAL DE CONFIRMAÇÃO CUSTOMIZADO (Sem alert/confirm nativo) -->
-  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
       <div class="flex items-center gap-3 text-red-600">
         <div class="p-2 bg-red-50 rounded-lg">
           <i data-lucide="alert-circle" class="w-6 h-6"></i>
         </div>
-        <h3 class="font-bold text-base text-slate-900">Zerar Planilha Operacional?</h3>
+        <h3 id="confirmTitle" class="font-bold text-base text-slate-900">Zerar Planilha Operacional?</h3>
       </div>
-      <p class="text-xs text-slate-600 leading-relaxed">
+      <p id="confirmText" class="text-xs text-slate-600 leading-relaxed">
         Isso irá <strong>zerar todos os campos</strong> (placas, transportadores, horários, status, riscos e links de rotogramas) mantendo apenas a estrutura das linhas para você preencher do zero.
       </p>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeConfirmReset()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-300">
           Cancelar
         </button>
-        <button onclick="executeResetToDefault()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">
+        <button id="confirmOkBtn" onclick="runConfirmAction()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">
           Sim, Zerar Planilha
         </button>
       </div>
@@ -614,7 +614,7 @@
   </div>
 
   <!-- MODAL RÁPIDO PARA INCLUIR / EDITAR LINK DO ROTOGRAMA DIRETO NO PAINEL PRINCIPAL -->
-  <div id="quickRotogramaModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="if (event.target === this) closeQuickRotogramaModal()">
+  <div id="quickRotogramaModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" onclick="if (event.target === this) closeQuickRotogramaModal()">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div class="flex items-center gap-2.5 text-blue-700">
@@ -649,7 +649,7 @@
           id="quickRotogramaUrlInput"
           type="url"
           placeholder="https://www.infologriscos.com.br/ir-rotograma/?l=..."
-          onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveQuickRotogramaModal(); } else if (event.key === 'Escape') { closeQuickRotogramaModal(); }"
+          onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveQuickRotogramaModal(); }"
           class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
         />
 
@@ -690,7 +690,7 @@
   </div>
 
   <!-- MODAL DE IMPORTAÇÃO DE EXCEL (Seleção de Data / Aba) -->
-  <div id="excelImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+  <div id="excelImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div class="flex items-center gap-2.5 text-emerald-700">
@@ -750,7 +750,7 @@
   </div>
 
   <!-- MODAL DE IMPORTAÇÃO DO SISTEMA DE RASTREIO (Cruzamento por Embarque1) -->
-  <div id="trackingImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+  <div id="trackingImportModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
         <div class="flex items-center gap-2.5 text-indigo-700">
@@ -829,7 +829,7 @@
   <!-- Toast de Notificação -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-semibold border border-slate-700">
-      <i id="toastIcon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastIconWrap" class="inline-flex"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i></span>
       <span id="toastMessage">Ação concluída!</span>
     </div>
   </div>
@@ -998,11 +998,45 @@
       customWhatsAppText: null
     };
 
+    // Esc fecha o modal que estiver aberto (do mais interno para o mais externo)
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const modals = [
+        ["quickRotogramaModal", () => closeQuickRotogramaModal()],
+        ["confirmModal", () => closeConfirmReset()],
+        ["excelImportModal", () => closeExcelImportModal()],
+        ["trackingImportModal", () => closeTrackingImportModal()],
+        ["whatsappModal", () => closeWhatsAppModal()]
+      ];
+      for (const [id, close] of modals) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains("hidden")) { close(); break; }
+      }
+    });
+
     // Inicialização
     document.addEventListener("DOMContentLoaded", () => {
       loadState();
       renderAll();
     });
+
+    const ROW_TEXT_FIELDS = [
+      "embarque1", "destino", "rota", "placa", "transportador", "saidaProg",
+      "chegadaPani", "saidaReal", "obs", "limiteChegada", "rotograma"
+    ];
+
+    function normalizeRow(r, idx) {
+      const row = { ...r };
+      ROW_TEXT_FIELDS.forEach(f => {
+        row[f] = row[f] === null || row[f] === undefined ? "" : String(row[f]);
+      });
+      if (row.status === "Em Direção PANI") row.status = "Em Direção Carregamento";
+      if (!STATUS_OPTIONS.includes(row.status)) row.status = "AG Confirmação";
+      if (row.obs !== "Risco de Atraso") row.obs = "";
+      if (!row.id) row.id = `row-${Date.now()}-${idx}`;
+      row.limiteLocked = Boolean(row.limiteLocked);
+      return row;
+    }
 
     function loadState() {
       try {
@@ -1010,9 +1044,7 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0) {
-            parsed.rows = parsed.rows.map(r =>
-              r.status === "Em Direção PANI" ? { ...r, status: "Em Direção Carregamento" } : r
-            );
+            parsed.rows = parsed.rows.map(normalizeRow);
             if (typeof parsed.includeLinksInMessage !== "boolean") {
               parsed.includeLinksInMessage = true;
             }
@@ -1206,7 +1238,7 @@
 
       appState.rows.forEach((row, index) => {
         const isRisco = row.obs === "Risco de Atraso";
-        const isPlacaPendente = row.placa.trim().toLowerCase().includes("conf");
+        const isPlacaPendente = String(row.placa || "").trim().toLowerCase().includes("conf");
 
         const tr = document.createElement("tr");
         tr.dataset.rowIndex = index;
@@ -1268,7 +1300,7 @@
                 value="${escapeHtml(row.embarque1 || "")}"
                 placeholder="-"
                 onclick="copyEmbarque1(${index}, this)"
-                onchange="updateRowField(${index}, 'embarque1', this.value)"
+                data-fk="op:${index}:embarque1" onchange="updateRowField(${index}, 'embarque1', this.value)"
                 class="w-full text-center font-mono text-xs font-semibold text-slate-700 bg-transparent border border-transparent hover:border-blue-300 hover:bg-blue-50/60 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 ${row.embarque1 ? 'pr-5' : ''} focus:outline-none cursor-pointer transition-colors"
               />
               ${
@@ -1299,7 +1331,7 @@
             <input
               type="text"
               value="${escapeHtml(row.destino)}"
-              onchange="updateRowField(${index}, 'destino', this.value)"
+              data-fk="op:${index}:destino" onchange="updateRowField(${index}, 'destino', this.value)"
               class="w-full text-center font-bold uppercase bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
             />
           </td>
@@ -1309,7 +1341,7 @@
             <input
               type="text"
               value="${escapeHtml(row.rota)}"
-              onchange="updateRowField(${index}, 'rota', this.value)"
+              data-fk="op:${index}:rota" onchange="updateRowField(${index}, 'rota', this.value)"
               class="w-full font-semibold text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-2 py-1 focus:outline-none"
             />
           </td>
@@ -1319,8 +1351,8 @@
             <input
               type="text"
               value="${escapeHtml(row.placa)}"
-              onchange="updateRowField(${index}, 'placa', this.value)"
-              class="w-full text-center font-mono font-semibold ${isPlacaPendente ? "text-red-600 bg-red-50 border-red-200" : "text-slate-700 bg-transparent border-transparent"} border hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
+              data-fk="op:${index}:placa" onchange="updateRowField(${index}, 'placa', this.value)"
+              class="${placaInputClass(isPlacaPendente)}"
             />
           </td>
 
@@ -1329,7 +1361,7 @@
             <input
               type="text"
               value="${escapeHtml(row.transportador)}"
-              onchange="updateRowField(${index}, 'transportador', this.value)"
+              data-fk="op:${index}:transportador" onchange="updateRowField(${index}, 'transportador', this.value)"
               class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
             />
           </td>
@@ -1340,7 +1372,7 @@
               type="text"
               value="${escapeHtml(row.saidaProg)}"
               placeholder="00:00"
-              onchange="updateRowField(${index}, 'saidaProg', this.value)"
+              data-fk="op:${index}:saidaProg" onchange="updateRowField(${index}, 'saidaProg', this.value)"
               class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1 py-1 focus:outline-none"
             />
           </td>
@@ -1351,7 +1383,7 @@
               type="text"
               value="${escapeHtml(row.chegadaPani)}"
               placeholder="Ex: 07:00 ou Prev: 12:00h"
-              onchange="updateRowField(${index}, 'chegadaPani', this.value)"
+              data-fk="op:${index}:chegadaPani" onchange="updateRowField(${index}, 'chegadaPani', this.value)"
               class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none"
             />
           </td>
@@ -1362,7 +1394,7 @@
               type="text"
               value="${escapeHtml(row.saidaReal)}"
               placeholder="--:--"
-              onchange="updateRowField(${index}, 'saidaReal', this.value)"
+              data-fk="op:${index}:saidaReal" onchange="updateRowField(${index}, 'saidaReal', this.value)"
               class="w-full text-center text-slate-700 bg-transparent border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1 py-1 focus:outline-none"
             />
           </td>
@@ -1370,7 +1402,7 @@
           <!-- Status -->
           <td class="p-1.5 border-r border-slate-200">
             <select
-              onchange="updateRowField(${index}, 'status', this.value)"
+              data-fk="op:${index}:status" onchange="updateRowField(${index}, 'status', this.value)"
               class="w-full text-xs rounded-md border px-2 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${getStatusBadgeClasses(row.status)}"
             >
               ${STATUS_OPTIONS.map(opt => `<option value="${opt}" ${row.status === opt ? "selected" : ""}>${opt}</option>`).join("")}
@@ -1380,7 +1412,7 @@
             <!-- OBS (Risco de Atraso) -->
           <td class="p-1.5 border-r border-slate-200">
             <select
-              onchange="updateRowField(${index}, 'obs', this.value)"
+              data-fk="op:${index}:obs" onchange="updateRowField(${index}, 'obs', this.value)"
               class="w-full text-xs rounded-md border px-2 py-1.5 cursor-pointer font-bold focus:outline-none transition ${
                 isRisco
                   ? "bg-[#DC2626] text-white border-red-700"
@@ -1399,7 +1431,7 @@
                 type="text"
                 value="${escapeHtml(row.limiteChegada)}"
                 placeholder="-"
-                ${row.limiteLocked ? 'readonly tabindex="-1"' : `onchange="updateRowField(${index}, 'limiteChegada', this.value)"`}
+                ${row.limiteLocked ? 'readonly tabindex="-1"' : `data-fk="op:${index}:limiteChegada" onchange="updateRowField(${index}, 'limiteChegada', this.value)"`}
                 class="w-full text-center font-semibold text-slate-700 bg-transparent border border-transparent ${row.limiteLocked ? 'cursor-default select-all pr-4' : 'hover:border-slate-300 focus:border-blue-500 focus:bg-white'} rounded px-1 py-1 focus:outline-none"
               />
               ${row.limiteLocked ? '<i data-lucide="lock" class="w-3 h-3 text-slate-400 absolute right-1 pointer-events-none"></i>' : ''}
@@ -1411,7 +1443,7 @@
             ${
               row.rotograma
                 ? `<div class="inline-flex items-center justify-center gap-1">
-                    <a href="${escapeHtml(row.rotograma)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 transition" title="Abrir Rotograma Infolog">
+                    <a href="${escapeHtml(safeUrl(row.rotograma) || "#")}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold border border-blue-200 transition" title="Abrir Rotograma Infolog">
                       <i data-lucide="map-pin" class="w-3 h-3"></i>
                       <span>Abrir</span>
                     </a>
@@ -1451,7 +1483,7 @@
       appState.rows.forEach((row, index) => {
         const hasUrl = row.rotograma && row.rotograma.trim() !== "";
         const card = document.createElement("div");
-        card.className = "border border-slate-200 rounded-xl p-4 bg-slate-50/60 hover:bg-white transition shadow-xs flex flex-col justify-between gap-3";
+        card.className = "border border-slate-200 rounded-xl p-4 bg-slate-50/60 hover:bg-white transition shadow-sm flex flex-col justify-between gap-3";
         card.innerHTML = `
           <div>
             <div class="flex items-center justify-between mb-1.5">
@@ -1466,13 +1498,13 @@
               type="url"
               value="${escapeHtml(row.rotograma || "")}"
               placeholder="https://infologriscos.com.br/roteirizador/..."
-              onchange="updateRowField(${index}, 'rotograma', this.value)"
+              data-fk="rg:${index}:rotograma" onchange="updateRowField(${index}, 'rotograma', this.value)"
               class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-slate-200/70">
             <button
-              onclick="copySingleUrl('${escapeHtml(row.rotograma || "")}')"
+              onclick="copySingleUrl(${index})"
               ${!hasUrl ? "disabled" : ""}
               class="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40 flex items-center gap-1"
             >
@@ -1481,7 +1513,7 @@
             </button>
             ${
               hasUrl
-                ? `<a href="${escapeHtml(row.rotograma)}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                ? `<a href="${escapeHtml(safeUrl(row.rotograma) || "#")}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
                     <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
                     Abrir Rotograma
                   </a>`
@@ -1495,14 +1527,64 @@
       lucide.createIcons();
     }
 
+    function placaInputClass(isPendente) {
+      return `w-full text-center font-mono font-semibold ${isPendente ? "text-red-600 bg-red-50 border-red-200" : "text-slate-700 bg-transparent border-transparent"} border hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 focus:outline-none`;
+    }
+
+    // Campos que mudam cor/estrutura da linha e exigem redesenhar a tabela
+    const TABLE_VISUAL_FIELDS = new Set(["status", "obs", "rotograma"]);
+
     function updateRowField(index, field, value) {
-      if (field === "limiteChegada" && appState.rows[index]?.limiteLocked) return;
-      appState.rows[index][field] = value;
+      const row = appState.rows[index];
+      if (!row) return;
+      if (field === "limiteChegada" && row.limiteLocked) return;
+      let clean = typeof value === "string" ? value.trim() : value;
+      if (field === "rotograma") clean = normalizeUrlInput(clean);
+      row[field] = clean;
       saveState();
+
+      if (TABLE_VISUAL_FIELDS.has(field)) {
+        scheduleRender();
+        return;
+      }
+
+      // Campos de texto: atualiza só o que depende deles, sem recriar os inputs
+      if (field === "placa") {
+        const el = document.querySelector(`[data-fk="op:${index}:placa"]`);
+        if (el) el.className = placaInputClass(String(clean || "").toLowerCase().includes("conf"));
+      }
       updateKPIUI();
-      renderOperationalTable();
-      renderRotogramasTab();
       regenerateWhatsAppText(false);
+      if (!document.getElementById("viewRotogramas").classList.contains("hidden")) {
+        renderRotogramasTab();
+      }
+    }
+
+    // Redesenha depois que o foco já foi para o próximo campo e devolve o foco a ele
+    let renderScheduled = false;
+    function scheduleRender() {
+      if (renderScheduled) return;
+      renderScheduled = true;
+      setTimeout(() => {
+        renderScheduled = false;
+        const active = document.activeElement;
+        const fk = active && active.dataset ? active.dataset.fk : null;
+        let selStart = null, selEnd = null;
+        try {
+          if (fk && typeof active.selectionStart === "number") {
+            selStart = active.selectionStart;
+            selEnd = active.selectionEnd;
+          }
+        } catch (e) { /* select/inputs sem seleção */ }
+        renderAll();
+        if (fk) {
+          const el = document.querySelector(`[data-fk="${fk}"]`);
+          if (el) {
+            el.focus({ preventScroll: true });
+            try { if (selStart !== null) el.setSelectionRange(selStart, selEnd); } catch (e) {}
+          }
+        }
+      }, 0);
     }
 
     function addNewRow() {
@@ -1546,10 +1628,20 @@
         showToast("A tabela precisa ter pelo menos 1 linha", true);
         return;
       }
-      appState.rows.splice(index, 1);
-      saveState();
-      renderAll();
-      showToast("Linha removida");
+      const row = appState.rows[index];
+      if (!row) return;
+      openConfirm({
+        title: "Excluir esta carga?",
+        html: `A linha <strong>${escapeHtml(row.rota)}</strong> (${escapeHtml(row.placa || "sem placa")}) será removida do painel.`,
+        okLabel: "Sim, Excluir",
+        onConfirm: () => {
+          const idx = appState.rows.findIndex(r => r.id === row.id);
+          if (idx !== -1) appState.rows.splice(idx, 1);
+          saveState();
+          renderAll();
+          showToast("Linha removida");
+        }
+      });
     }
 
     function moveRow(index, direction) {
@@ -1574,13 +1666,44 @@
       showToast("Horários e observações do dia limpos!");
     }
 
-    function openConfirmReset() {
+    let pendingConfirmAction = null;
+
+    function openConfirm({ title, html, okLabel, onConfirm }) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmText").innerHTML = html;
+      document.getElementById("confirmOkBtn").textContent = okLabel;
+      pendingConfirmAction = onConfirm;
       document.getElementById("confirmModal").classList.remove("hidden");
       lucide.createIcons();
     }
 
+    function openConfirmReset() {
+      openConfirm({
+        title: "Zerar Planilha Operacional?",
+        html: "Isso irá <strong>zerar todos os campos</strong> (placas, transportadores, horários, status, riscos e links de rotogramas) mantendo apenas a estrutura das linhas para você preencher do zero.",
+        okLabel: "Sim, Zerar Planilha",
+        onConfirm: executeResetToDefault
+      });
+    }
+
+    function openConfirmClearTimes() {
+      openConfirm({
+        title: "Limpar horários do dia?",
+        html: "Isso apaga <strong>Chegada Carregamento</strong>, <strong>Saída Real</strong> e <strong>OBS (Risco de Atraso)</strong> de todas as linhas.",
+        okLabel: "Sim, Limpar",
+        onConfirm: clearDailyTimes
+      });
+    }
+
     function closeConfirmReset() {
       document.getElementById("confirmModal").classList.add("hidden");
+      pendingConfirmAction = null;
+    }
+
+    function runConfirmAction() {
+      const fn = pendingConfirmAction;
+      closeConfirmReset();
+      if (typeof fn === "function") fn();
     }
 
     function executeResetToDefault() {
@@ -1668,10 +1791,36 @@
       currentWorkbook = null;
     }
 
+    // Converte a aba em matriz usando só a área com dados reais.
+    // Planilhas exportadas costumam ter formatação até a linha 1.048.576, o que travava o navegador.
+    function sheetToMatrix(ws) {
+      if (!ws || !ws["!ref"]) return [];
+      let maxR = -1, maxC = -1;
+      Object.keys(ws).forEach((key) => {
+        if (key[0] === "!") return;
+        const cell = ws[key];
+        if (!cell || cell.v === undefined || cell.v === null || String(cell.v).trim() === "") return;
+        const addr = XLSX.utils.decode_cell(key);
+        if (addr.r > maxR) maxR = addr.r;
+        if (addr.c > maxC) maxC = addr.c;
+      });
+      if (maxR < 0) return [];
+      const start = XLSX.utils.decode_range(ws["!ref"]).s;
+      const range = XLSX.utils.encode_range({ s: start, e: { r: maxR, c: maxC } });
+      return XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", range });
+    }
+
+    // Trata "-" / "--" (vazio da planilha) como célula vazia
+    function cleanCell(val) {
+      const s = String(val === null || val === undefined ? "" : val).trim();
+      return /^-+$/.test(s) ? "" : s;
+    }
+
     function normalizeHeaderStr(str) {
       return String(str || "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[º°ª]/g, "")
         .replace(/[._\-/]+/g, " ")
         .replace(/\s+/g, " ")
         .toLowerCase()
@@ -1781,7 +1930,7 @@
       if (!currentWorkbook) return;
       const sheetName = document.getElementById("excelSheetSelect").value;
       const worksheet = currentWorkbook.Sheets[sheetName];
-      const matrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+      const matrix = sheetToMatrix(worksheet);
 
       // Encontra a linha de cabeçalho dinamicamente
       let headerRowIndex = -1;
@@ -1828,7 +1977,10 @@
             h === "hora carregamento"
           );
         }
-        const idxChegada = headers.findIndex(h => h.includes("chegada carregamento") || h.includes("chegada pani") || h.includes("chegada"));
+        let idxChegada = headers.findIndex(h => h.includes("chegada carregamento") || h.includes("chegada pani"));
+        if (idxChegada === -1) {
+          idxChegada = headers.findIndex(h => h.includes("chegada") && !h.includes("limite"));
+        }
         const idxSaidaReal = headers.findIndex(h => h.includes("saida real"));
         const idxStatus = headers.findIndex(h => h === "status");
         const idxObs = headers.findIndex(h => h === "obs" || h.includes("observa"));
@@ -1873,8 +2025,8 @@
           if (rawDest) lastDestino = rawDest;
 
           const rawRota = idxRota !== -1 ? String(line[idxRota] || "").trim() : "";
-          const rawPlaca = idxPlaca !== -1 ? String(line[idxPlaca] || "").trim() : "";
-          const rawObs = idxObs !== -1 ? String(line[idxObs] || "").trim() : "";
+          const rawPlaca = idxPlaca !== -1 ? cleanCell(line[idxPlaca]) : "";
+          const rawObs = idxObs !== -1 ? cleanCell(line[idxObs]) : "";
 
           // Ignora linhas de resumo ou totalmente vazias de carga
           if (!rawRota && !rawPlaca && !rawOrigem && !rawDest && !rawLoja && !rawEmbarque1) continue;
@@ -1883,8 +2035,8 @@
           const placaClean = rawPlaca || "Conf. Prog";
 
           // Identifica transportador (prioriza coluna "Placa Carreta" e depois "Transportador")
-          const rawPlacaCarreta = idxPlacaCarreta !== -1 ? String(line[idxPlacaCarreta] || "").trim() : "";
-          const rawTranspCol = idxTransp !== -1 ? String(line[idxTransp] || "").trim() : "";
+          const rawPlacaCarreta = idxPlacaCarreta !== -1 ? cleanCell(line[idxPlacaCarreta]) : "";
+          const rawTranspCol = idxTransp !== -1 ? cleanCell(line[idxTransp]) : "";
           let transpClean = rawPlacaCarreta || rawTranspCol;
           if (!transpClean) {
             if (rawObs.toUpperCase().includes("LOGMAM")) transpClean = "LOGMAM";
@@ -2072,19 +2224,30 @@
         const totalMinutes = Math.round((val % 1) * 24 * 60);
         const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
         const mm = String(totalMinutes % 60).padStart(2, "0");
+        if (val > 20000 && val < 90000) {
+          const d = XLSX.SSF.parse_date_code(val);
+          const ddmm = `${String(d.d).padStart(2, "0")}/${String(d.m).padStart(2, "0")}`;
+          if (ddmm !== getSelectedBrDate().slice(0, 5)) return `${ddmm} ${hh}:${mm}`;
+        }
         return `${hh}:${mm}`;
       }
       const str = String(val).trim();
-      const dtMatch = str.match(/(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+)?(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      const dtMatch = str.match(/(?:(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\s+)?(\d{1,2}):(\d{2})(?::\d{2})?$/);
       if (dtMatch) {
-        return `${dtMatch[1].padStart(2, "0")}:${dtMatch[2]}`;
+        const hhmm = `${dtMatch[3].padStart(2, "0")}:${dtMatch[4]}`;
+        if (dtMatch[1] && dtMatch[2]) {
+          const ddmm = `${dtMatch[1].padStart(2, "0")}/${dtMatch[2].padStart(2, "0")}`;
+          const panelDdMm = getSelectedBrDate().slice(0, 5);
+          if (ddmm !== panelDdMm) return `${ddmm} ${hhmm}`;
+        }
+        return hhmm;
       }
       return "";
     }
 
     function mapTrackingStatus(etapaRaw, chegadaReal, saidaReal, currentStatus) {
       const etapa = String(etapaRaw || "").trim().toUpperCase();
-      if (saidaReal || etapa === "EM TRÂNSITO" || etapa === "EM TRANSITO" || etapa === "ENTREGUE" || etapa === "FINALIZADO") {
+      if (saidaReal || ["EM TRÂNSITO", "EM TRANSITO", "NO DESTINO", "ENTREGUE", "FINALIZADO", "ENCERRADO"].includes(etapa)) {
         return "Em Direção CD";
       }
       if (etapa === "EM CARREGAMENTO") {
@@ -2112,7 +2275,7 @@
       reader.onload = (e) => {
         try {
           const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: "array", cellDates: true });
+          const wb = XLSX.read(data, { type: "array" });
 
           const trackingMap = {};
           const trackingRecords = [];
@@ -2120,7 +2283,7 @@
           // Varre as abas procurando a tabela do rastreamento (DOC_PROPRIO_CLIENTE / N_PLANO / EMBARQUE)
           wb.SheetNames.forEach((sheetName) => {
             const ws = wb.Sheets[sheetName];
-            const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            const matrix = sheetToMatrix(ws);
 
             let headerIdx = -1;
             for (let r = 0; r < Math.min(matrix.length, 15); r++) {
@@ -2174,8 +2337,8 @@
               if (candidateKeys.length === 0) continue;
 
               const etapa = idxEtapa !== -1 ? String(line[idxEtapa] || "").trim() : "";
-              const transportadora = idxTransp !== -1 ? String(line[idxTransp] || "").trim() : "";
-              const placa = idxPlaca !== -1 ? String(line[idxPlaca] || "").trim().toUpperCase() : "";
+              const transportadora = idxTransp !== -1 ? cleanCell(line[idxTransp]) : "";
+              const placa = idxPlaca !== -1 ? cleanCell(line[idxPlaca]).toUpperCase() : "";
               const chegadaReal = idxChegadaReal !== -1 ? extractHourMinuteFromCell(line[idxChegadaReal]) : "";
               const inicioReal = idxInicioReal !== -1 ? extractHourMinuteFromCell(line[idxInicioReal]) : "";
               const proximoTempo = idxTempo !== -1 ? String(line[idxTempo] || "").trim() : "";
@@ -2221,16 +2384,18 @@
             if (!rec) {
               const baseKey = rowKeys[rowKeys.length - 1];
               if (baseKey.length >= 5) {
-                rec = trackingRecords.find(r =>
+                const prefixMatches = trackingRecords.filter(r =>
                   r.candidateKeys.some(ck => ck.startsWith(baseKey))
-                ) || null;
+                );
+                const distinct = new Set(prefixMatches.map(r => r.docCliente || r.nPlano));
+                rec = distinct.size === 1 ? prefixMatches[prefixMatches.length - 1] : null;
               }
             }
 
             if (!rec) return;
 
             const newPlaca = rec.placa || row.placa;
-            const newTransp = rec.transportador || row.transportador;
+            const newTransp = rec.transportadora || row.transportador;
             const newChegada = rec.chegadaReal || row.chegadaPani;
             const newSaidaReal = rec.inicioReal || row.saidaReal;
             const newStatus = mapTrackingStatus(rec.etapa, newChegada, newSaidaReal, row.status);
@@ -2244,6 +2409,7 @@
             const preservedSaidaProg = row.saidaProg || "";
             trackingMatchesCache.push({
               rowIndex,
+              rowId: row.id,
               key: rawKeyDisplay,
               rota: row.rota,
               placa: newPlaca,
@@ -2329,7 +2495,7 @@
       }
 
       trackingMatchesCache.forEach((m) => {
-        const row = appState.rows[m.rowIndex];
+        const row = appState.rows.find(r => r.id === m.rowId) || appState.rows[m.rowIndex];
         if (!row) return;
 
         row.placa = m.placa;
@@ -2457,7 +2623,7 @@
       const title = document.getElementById("headerTitleInput").value.trim() || "STATUS PANIFRESH - 10/12/2026";
       const selectedDateStr = getSelectedBrDate();
       document.getElementById("printTitleText").textContent = title;
-      document.getElementById("printTimestamp").textContent = `Atualizado em ${selectedDateStr}`;
+      document.getElementById("printTimestamp").textContent = `Gerado em ${getNowBrDateTime()}`;
 
       const kpis = calculateKPIs();
       document.getElementById("printKpiTotal").textContent = kpis.total;
@@ -2504,7 +2670,7 @@
       appState.rows.forEach((row, idx) => {
         const tr = document.createElement("tr");
         const isRisco = row.obs === "Risco de Atraso";
-        const isPlacaConf = row.placa.trim().toLowerCase().includes("conf");
+        const isPlacaConf = String(row.placa || "").trim().toLowerCase().includes("conf");
         const statusStyle = getPrintStatusColors(row.status);
 
         let html = "";
@@ -2772,7 +2938,8 @@
       }
     }
 
-    function copySingleUrl(url) {
+    function copySingleUrl(index) {
+      const url = String(appState.rows[index]?.rotograma || "").trim();
       if (!url) return;
       copyTextToClipboard(url, "Link do rotograma copiado!");
     }
@@ -2790,18 +2957,44 @@
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Só permite links http(s) em href (bloqueia "javascript:" vindo de planilha/colagem)
+    function safeUrl(url) {
+      const u = String(url || "").trim();
+      return /^https?:\/\//i.test(u) ? u : "";
+    }
+
+    // Completa "www.site.com/..." com https:// automaticamente
+    function normalizeUrlInput(url) {
+      const u = String(url || "").trim();
+      if (!u) return "";
+      if (/^https?:\/\//i.test(u)) return u;
+      if (/^[\w-]+(\.[\w-]+)+(\/|$|\?)/i.test(u)) return "https://" + u;
+      return u;
+    }
+
+    function getNowBrDateTime() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mi = String(now.getMinutes()).padStart(2, "0");
+      return `${dd}/${mm}/${now.getFullYear()} às ${hh}:${mi}`;
     }
 
     let toastTimeout;
     function showToast(message, isError = false) {
       const toast = document.getElementById("toast");
       const msgEl = document.getElementById("toastMessage");
-      const iconEl = document.getElementById("toastIcon");
+      const iconWrap = document.getElementById("toastIconWrap");
 
       msgEl.textContent = message;
-      iconEl.setAttribute("data-lucide", isError ? "alert-circle" : "check-circle");
-      iconEl.className = isError ? "w-4 h-4 text-red-400" : "w-4 h-4 text-emerald-400";
+      iconWrap.innerHTML = isError
+        ? '<i data-lucide="alert-circle" class="w-4 h-4 text-red-400"></i>'
+        : '<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>';
       lucide.createIcons();
 
       toast.classList.remove("translate-y-20", "opacity-0");
